@@ -26,8 +26,8 @@ export const NAV_FOOTER: NavItem[] = [
 
 export const MOBILE_NAV: NavItem[] = [
   { href: "/", label: "Overview", icon: LayoutGrid },
+  { href: "/head-to-head", label: "Head-to-head", icon: GitCompareArrows },
   { href: "/games", label: "Games", icon: Gamepad2 },
-  { href: "/records", label: "Records", icon: Medal },
   { href: "/players", label: "Players", icon: Users },
   { href: "/more", label: "More", icon: MoreHorizontal },
 ];

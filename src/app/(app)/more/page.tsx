@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ChevronRight, LogIn, Monitor } from "lucide-react";
-import { NAV, NAV_FOOTER } from "@/components/layout/nav";
+import { MOBILE_NAV, NAV, NAV_FOOTER } from "@/components/layout/nav";
 import { PageHeader } from "@/components/ui/panel";
 import { requireViewer } from "@/lib/data/viewer";
 
@@ -11,7 +11,7 @@ export default async function MorePage() {
   const account = viewer.signedIn
     ? NAV_FOOTER.filter((n) => n.href !== "/admin" || viewer.isAdmin)
     : [{ href: "/login", label: "Sign in", icon: LogIn }];
-  const items = [...NAV.filter((n) => !["/", "/games", "/records", "/players"].includes(n.href)), ...account,
+  const items = [...NAV.filter((n) => !MOBILE_NAV.map((m) => m.href).includes(n.href)), ...account,
     { href: "/display", label: "Display mode", icon: Monitor }];
   return (
     <>
