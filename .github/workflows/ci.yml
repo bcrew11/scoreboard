@@ -14,15 +14,19 @@ jobs:
     name: Lint, type-check, unit tests, build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
+      # Each check runs even if an earlier one failed, so one run reports everything.
       - run: npm run lint
       - run: npm run typecheck
+        if: success() || failure()
       - run: npm test
+        if: success() || failure()
       - name: Build
+        if: success() || failure()
         run: npm run build
         env:
           # Placeholders: the build does not contact Supabase. Real values live in Vercel.
@@ -47,5 +51,5 @@ jobs:
       PGUSER: postgres
       PGPASSWORD: postgres
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: bash tests/sql/run.sh
