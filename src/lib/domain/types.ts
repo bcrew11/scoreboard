@@ -28,6 +28,10 @@ export interface CategoryRef {
   name: string;
   displayOrder: number;
   archived: boolean;
+  /** Optional grouping, e.g. a Trackmania campaign ("Fall 2026"). */
+  groupLabel?: string | null;
+  /** Higher groups are newer and listed first. */
+  groupOrder?: number;
 }
 
 /** A participant row as stored. */
@@ -65,6 +69,8 @@ export interface RawResult {
   participants: RawParticipant[];
   teams: RawTeam[];
   notes?: string | null;
+  /** Storage path of the record photo, when one was attached. */
+  proofPath?: string | null;
 }
 
 export interface Side {

@@ -143,6 +143,19 @@ export function resolveSubmission(
     }
     case "multiplayer_placement": {
       let places: number[];
+      if (rules.placementFrom === "score") {
+        // Total points decide the finishing order; entered order and positions are ignored.
+        if (participants.some((p) => p.score == null)) return { ok: false, errors: ["Enter every player's total points."] };
+        const idx = participants.map((p, i) => ({ s: p.score!, i }));
+        const r = rankValues(idx, (x) => x.s, "higher");
+        places = idx.map((x) => r.get(x)!);
+        if (!rules.allowDraws && new Set(places).size !== places.length)
+          return { ok: false, errors: ["Tied totals are not permitted in this category."] };
+        return {
+          ok: true,
+          value: { participants: participants.map((p, i) => ({ ...base(p), absolutePosition: null, placement: places[i]! })), teams: [] },
+        };
+      }
       if (participants.every((p) => p.placement != null)) {
         places = normalizePlaces(participants.map((p) => p.placement!));
       } else if (participants.every((p) => p.absolutePosition != null)) {

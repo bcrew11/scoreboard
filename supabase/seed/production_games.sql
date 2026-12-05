@@ -29,14 +29,19 @@ declare g uuid;
   gp jsonb := '{"format":"multiplayer_placement","minParticipants":2,"maxParticipants":12,"allowDraws":false,
     "trackAbsolutePosition":true,"pairwiseFromPlacements":true,"ratingScope":"game","kFactor":32,"provisionalContests":5,
     "minContestsForRanking":3,"scoreMin":0,"scoreMax":60,"unit":"pts","labels":{"score":"GP points","placement":"Final position"}}';
+  vs jsonb := '{"format":"multiplayer_placement","minParticipants":2,"maxParticipants":12,"placementFrom":"score","scoreRequired":true,
+    "allowDraws":true,"scoreMin":0,"unit":"pts","pairwiseFromPlacements":true,"ratingScope":"game","kFactor":32,"provisionalContests":5,
+    "minContestsForRanking":3,"labels":{"score":"Total points"}}';
 begin
   g := pg_temp.add_game('mario-kart-8-deluxe', 'Mario Kart 8 Deluxe', 10);
   perform pg_temp.add_category(g, 'race', 'Individual Race', 1, race);
   perform pg_temp.add_category(g, 'grand-prix', 'Grand Prix', 2, gp);
+  perform pg_temp.add_category(g, 'vs', 'VS', 3, vs);
 
   g := pg_temp.add_game('mario-kart-wii', 'Mario Kart Wii', 20);
   perform pg_temp.add_category(g, 'race', 'Individual Race', 1, race);
   perform pg_temp.add_category(g, 'grand-prix', 'Grand Prix', 2, gp);
+  perform pg_temp.add_category(g, 'vs', 'VS', 3, vs);
 
   -- Tracks are added by an administrator (Administration → Games → Trackmania → Add category).
   g := pg_temp.add_game('trackmania', 'Trackmania', 30, 'One category per track. Fastest time, millisecond precision.');
@@ -79,3 +84,6 @@ begin
     '{"format":"outcome_only","minParticipants":2,"maxParticipants":2,"allowDraws":true,"ratingScope":"category",
       "kFactor":32,"provisionalContests":5,"minContestsForRanking":3}');
 end $$;
+
+-- Trackmania official campaign tracks (Winter 2026 onward, up to the current campaign). No results.
+select public.ensure_trackmania_campaigns();

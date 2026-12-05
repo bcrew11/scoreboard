@@ -1,9 +1,11 @@
 "use client";
-import { Check, ChevronLeft, RotateCcw, Star, Undo2, WifiOff } from "lucide-react";
+import { Camera, Check, ChevronLeft, RotateCcw, Star, Undo2, WifiOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { submitResult, voidResult, type SubmitInput } from "@/lib/actions/results";
-import { FORMAT_LABELS, isSoloFormat } from "@/lib/domain/rules";
+import { FORMAT_LABELS, isSoloFormat, setsOrTiesRecord } from "@/lib/domain/rules";
+import { compressImage } from "@/lib/image";
+import { getBrowserClient } from "@/lib/supabase/client";
 import { formatNumber, formatTime, ordinal } from "@/lib/domain/format";
 import { useOnline } from "@/lib/hooks/use-online";
 import { resolveSubmission, type SubmissionParticipant, type SubmissionTeam } from "@/lib/domain/normalize";
@@ -38,6 +40,8 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
   const [playedAt, setPlayedAt] = useState("");
   const [showMore, setShowMore] = useState(false);
   const [children, setChildren] = useState<string[]>([]);
+  const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
+  const [group, setGroup] = useState<string | null>(null);
   const [key, setKey] = useState(() => crypto.randomUUID());
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ id: string; status: string } | null>(null);
@@ -101,6 +105,9 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
         })),
       };
     }
+    if (fmt === "multiplayer_placement" && rules.placementFrom === "score") {
+      return { teams: [], participants: selected.map((id) => ({ playerId: id, score: scores[id] ?? null })) };
+    }
     if (fmt === "multiplayer_placement") {
       const allAbs = rules.trackAbsolutePosition && order.length > 0 && order.every((r) => r.absolutePosition != null);
       return {
@@ -121,6 +128,8 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
 
   const built = build();
   const resolution = rules && selected.length ? resolveSubmission(rules, built.participants, built.teams) : null;
+  const soloValue = solo && selected[0] ? (fmt === "fastest_time" ? times[selected[0]] : scores[selected[0]]) ?? null : null;
+  const needsProof = Boolean(rules?.requireRecordProof && category && soloValue != null && setsOrTiesRecord(fmt!, soloValue, data.recordBests[category.id] ?? null));
 
   const linkable = useMemo(() => {
     if (!category || fmt !== "multiplayer_placement") return [];
@@ -129,7 +138,7 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
   }, [data.linkable, category, fmt, selected]);
 
   const reset = (keepPlayers: boolean) => {
-    setScores({}); setTimes({}); setWinner(null); setTeamScores({}); setTeamWinner(null); setNotes(""); setChildren([]);
+    setScores({}); setTimes({}); setWinner(null); setTeamScores({}); setTeamWinner(null); setNotes(""); setChildren([]); setPhoto(null);
     setOrder(order.map((r) => ({ ...r, absolutePosition: null, score: null })));
     if (!keepPlayers) setSelected([]);
     setKey(crypto.randomUUID());
@@ -151,6 +160,13 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
       childResultIds: children.length ? children : undefined,
     };
     start(async () => {
+      if (needsProof) {
+        if (!photo) { setError("This is a new record. Attach a photo of it to submit."); return; }
+        const path = `${data.userId}/${key}.jpg`;
+        const { error: upErr } = await getBrowserClient().storage.from("proofs").upload(path, photo.blob, { upsert: true, contentType: "image/jpeg" });
+        if (upErr) { setError(`The photo could not be uploaded: ${upErr.message}`); return; }
+        payload.proofPath = path;
+      }
       const res = await submitResult(payload);
       if (!res.ok) { setError(res.error); return; }
       local.pushRecentGame(category.gameId);
@@ -215,7 +231,7 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
             {orderedGames.length === 0 ? <p className="text-sm text-fg-2">No games yet. An administrator can add games in Administration.</p> : (
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {orderedGames.map((g) => (
-                  <button key={g.id} type="button" onClick={() => { setGameId(g.id); if (g.categories.length === 1) chooseCategory(g.categories[0]!); }}
+                  <button key={g.id} type="button" onClick={() => { setGameId(g.id); setGroup(null); if (g.categories.length === 1) chooseCategory(g.categories[0]!); }}
                     disabled={g.categories.length === 0}
                     className="flex h-14 items-center rounded-md border border-line bg-bg-2 px-3 text-left text-sm hover:bg-hover disabled:opacity-40">
                     {g.name}
@@ -225,20 +241,51 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
             )}
           </Section>
         ) : (
-          <Section label={game.name} back={() => setGameId(null)}>
-            <div className="flex flex-col gap-1.5">
-              {game.categories.map((c) => (
-                <div key={c.id} className="flex items-center gap-1">
-                  <button type="button" onClick={() => chooseCategory(c)} className="flex h-12 flex-1 items-center justify-between rounded-md border border-line bg-bg-2 px-3 text-left text-sm hover:bg-hover">
-                    <span>{c.name}</span><span className="text-xs text-fg-3">{FORMAT_LABELS[c.rules.format]}</span>
-                  </button>
-                  <button type="button" aria-label={favs.includes(c.id) ? `Remove ${c.name} from favorites` : `Add ${c.name} to favorites`} aria-pressed={favs.includes(c.id)}
-                    onClick={() => { local.toggleFavoriteCategory(c.id); setFavs(local.favoriteCategories()); }} className="p-3 text-fg-3 hover:text-fg">
-                    <Star size={16} fill={favs.includes(c.id) ? "currentColor" : "none"} />
-                  </button>
+          <Section label={game.name} back={() => { setGameId(null); setGroup(null); }}>
+            {(() => {
+              const loose = game.categories.filter((c) => !c.group);
+              const groups = [...new Map(game.categories.filter((c) => c.group).sort((a, b) => b.groupOrder - a.groupOrder).map((c) => [c.group!, c.groupOrder])).keys()];
+              const active = group && groups.includes(group) ? group : groups[0] ?? null;
+              return (
+                <div className="flex flex-col gap-4">
+                  {loose.length > 0 && (
+                    <div className="flex flex-col gap-1.5">
+                      {loose.map((c) => (
+                        <div key={c.id} className="flex items-center gap-1">
+                          <button type="button" onClick={() => chooseCategory(c)} className="flex h-12 flex-1 items-center justify-between rounded-md border border-line bg-bg-2 px-3 text-left text-sm hover:bg-hover">
+                            <span>{c.name}</span><span className="text-xs text-fg-3">{FORMAT_LABELS[c.rules.format]}</span>
+                          </button>
+                          <button type="button" aria-label={favs.includes(c.id) ? `Remove ${c.name} from favorites` : `Add ${c.name} to favorites`} aria-pressed={favs.includes(c.id)}
+                            onClick={() => { local.toggleFavoriteCategory(c.id); setFavs(local.favoriteCategories()); }} className="p-3 text-fg-3 hover:text-fg">
+                            <Star size={16} fill={favs.includes(c.id) ? "currentColor" : "none"} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {active && (
+                    <div className="flex flex-col gap-2.5">
+                      <div className="scrollbar-none -mx-5 flex gap-2 overflow-x-auto px-5" role="group" aria-label="Campaign">
+                        {groups.map((g) => <Chip key={g} selected={g === active} onClick={() => setGroup(g)} className="shrink-0">{g}</Chip>)}
+                      </div>
+                      <div className="grid grid-cols-5 gap-1.5">
+                        {game.categories.filter((c) => c.group === active).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })).map((c) => {
+                          const best = data.recordBests[c.id];
+                          return (
+                            <button key={c.id} type="button" onClick={() => chooseCategory(c)} aria-label={c.name}
+                              className="flex aspect-square flex-col items-center justify-center rounded-md border border-line bg-bg-2 hover:bg-hover active:scale-[0.97]">
+                              <span className="num text-base font-semibold">{c.name.split(" - ").pop()}</span>
+                              <span className="num text-[10px] text-fg-3">{best != null ? formatTime(best) : "—"}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="text-xs text-fg-3">Each tile shows the current house record.</p>
+                    </div>
+                  )}
                 </div>
-              ))}
-            </div>
+              );
+            })()}
           </Section>
         )}
       </div>
@@ -252,7 +299,7 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
     return score(a.id) - score(b.id);
   });
   const scoreLabel = rules!.labels.score ?? (rules!.unit || "Score");
-  const canSubmit = Boolean(resolution?.ok) && online && !pending;
+  const canSubmit = Boolean(resolution?.ok) && online && !pending && (!needsProof || Boolean(photo));
 
   return (
     <div className="flex flex-col gap-5 pb-2">
@@ -274,7 +321,7 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
       </Section>
 
       {selected.length > 0 && (
-        <Section label={solo ? (fmt === "fastest_time" ? rules!.labels.time ?? "Time" : scoreLabel) : twoPlayer ? "Result" : fmt === "team" ? "Teams" : "Finishing order"}>
+        <Section label={solo ? (fmt === "fastest_time" ? rules!.labels.time ?? "Time" : scoreLabel) : twoPlayer ? "Result" : fmt === "team" ? "Teams" : rules!.placementFrom === "score" ? "Total points" : "Finishing order"}>
           {fmt === "fastest_time" && <TimeInput label="Time" value={times[selected[0]!] ?? null} onChange={(v) => setTimes({ [selected[0]!]: v })} />}
 
           {(fmt === "highest_score" || fmt === "lowest_score") && (
@@ -302,7 +349,19 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
             </div>
           )}
 
-          {fmt === "multiplayer_placement" && (
+          {fmt === "multiplayer_placement" && rules!.placementFrom === "score" && (
+            <div className="flex flex-col gap-2">
+              <p className="text-xs text-fg-3">Enter each player&apos;s total points. The order is worked out from the totals.</p>
+              {selected.map((id) => (
+                <div key={id} className="grid grid-cols-[1fr_11rem] items-center gap-3">
+                  <span className="truncate text-sm">{players.get(id)!.name}</span>
+                  <NumberStepper label={`${players.get(id)!.name} ${scoreLabel}`} value={scores[id] ?? null} onChange={(v) => setScores((s) => ({ ...s, [id]: v }))} min={rules!.scoreMin ?? 0} max={rules!.scoreMax} />
+                </div>
+              ))}
+            </div>
+          )}
+
+          {fmt === "multiplayer_placement" && rules!.placementFrom !== "score" && (
             <PlacementList rows={order} onChange={setOrder} players={players} showAbsolute={rules!.trackAbsolutePosition}
               scoreLabel={rules!.scoreRequired || rules!.labels.score ? scoreLabel : null} />
           )}
@@ -337,6 +396,28 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
               )}
             </div>
           )}
+        </Section>
+      )}
+
+      {needsProof && (
+        <Section label="Record photo">
+          <p className="-mt-1 text-xs text-fg-3">
+            {data.recordBests[category.id] == null ? "This is the first time on the board, so it sets the record." : "This sets or ties the house record."} Attach a photo of the result so others can verify it.
+          </p>
+          <label className="flex cursor-pointer items-center gap-3 rounded-md border border-dashed border-line-strong bg-bg-2 p-3 hover:bg-hover">
+            {photo
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img src={photo.url} alt="Record photo" className="h-20 w-28 rounded object-cover" />
+              : <span className="flex h-20 w-28 items-center justify-center rounded border border-line text-fg-3"><Camera size={22} /></span>}
+            <span className="text-sm">{photo ? "Replace photo" : "Take or choose a photo"}</span>
+            <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only"
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                try { const blob = await compressImage(f); setPhoto({ blob, url: URL.createObjectURL(blob) }); setError(null); }
+                catch { setError("That photo could not be read. Try a JPEG or PNG."); }
+              }} />
+          </label>
         </Section>
       )}
 

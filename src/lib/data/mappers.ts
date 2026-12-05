@@ -12,13 +12,13 @@ import type { CategoryRef, GameRef, PlayerRef, RawResult, ResultStatus } from "@
 
 export interface PlayerRow { id: string; display_name: string; slug: string; avatar_path: string | null; joined_at: string; archived_at: string | null }
 export interface GameRow { id: string; slug: string; name: string; description: string | null; icon: string | null; display_order: number; include_in_overall: boolean; weight: number | string; archived_at: string | null }
-export interface CategoryRow { id: string; game_id: string; slug: string; name: string; description: string | null; display_order: number; current_version: number; archived_at: string | null }
+export interface CategoryRow { id: string; game_id: string; slug: string; name: string; description: string | null; display_order: number; current_version: number; archived_at: string | null; group_label?: string | null; group_order?: number }
 export interface RuleVersionRow { id: string; category_id: string; version: number; rules: unknown; effective_from: string }
 export interface ParticipantRow { player_id: string; team_index: number | null; placement: number | null; absolute_position: number | null; score: number | string | null; time_ms: number | string | null }
 export interface TeamRow { team_index: number; placement: number | null; score: number | string | null }
 export interface ResultRow {
   id: string; category_id: string; rule_version_id: string; played_at: string; submitted_at: string; submitted_by: string | null;
-  status: ResultStatus; notes: string | null; parent_result_id: string | null; tournament_match_id: string | null; revision: number;
+  status: ResultStatus; notes: string | null; proof_path?: string | null; parent_result_id: string | null; tournament_match_id: string | null; revision: number;
   result_participants: ParticipantRow[]; result_teams: TeamRow[];
 }
 export interface SeasonRow { id: string; name: string; starts_at: string; ends_at: string; status: "open" | "closed"; eligible_game_ids: string[] | null; champion_player_id: string | null }
@@ -42,7 +42,16 @@ export const mapGame = (r: GameRow): GameRef => ({
 
 export const mapCategory = (r: CategoryRow): CategoryRef => ({
   id: r.id, gameId: r.game_id, slug: r.slug, name: r.name, displayOrder: r.display_order, archived: r.archived_at != null,
+  groupLabel: r.group_label ?? null, groupOrder: r.group_order ?? 0,
 });
+
+/** The Trackmania campaign running at a given time (mirrors ensure_trackmania_campaigns in SQL). */
+export function currentCampaignLabel(now = new Date()): string | null {
+  const y = now.getUTCFullYear();
+  if (y < 2026 || (y === 2026 && now < new Date(Date.UTC(2026, 0, 27)))) return null;
+  const q = y === 2026 && now < new Date(Date.UTC(2026, 3, 1)) ? 0 : Math.floor(now.getUTCMonth() / 3);
+  return `${["Winter", "Spring", "Summer", "Fall"][q]} ${y}`;
+}
 
 export const mapSeason = (r: SeasonRow): SeasonRef => ({
   id: r.id, name: r.name, startsAt: r.starts_at, endsAt: r.ends_at, status: r.status, eligibleGameIds: r.eligible_game_ids, championPlayerId: r.champion_player_id,
@@ -84,6 +93,7 @@ export function mapResults(
       tournamentMatchId: r.tournament_match_id,
       countsForCareer: t ? t.counts_for_career : true,
       notes: r.notes,
+      proofPath: r.proof_path ?? null,
       participants: r.result_participants.map((p) => ({
         playerId: p.player_id, teamIndex: p.team_index, placement: p.placement, absolutePosition: p.absolute_position,
         score: num(p.score), timeMs: num(p.time_ms),

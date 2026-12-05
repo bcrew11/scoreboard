@@ -3,7 +3,7 @@ import { cache } from "react";
 import { buildSnapshot, type Dataset, type Filter } from "@/lib/domain/engine";
 import { createClient } from "@/lib/supabase/server";
 import {
-  mapCategory, mapGame, mapPlayer, mapResults, mapSeason, tournamentState,
+  currentCampaignLabel, mapCategory, mapGame, mapPlayer, mapResults, mapSeason, tournamentState,
   type CategoryRow, type GameRow, type MatchRow, type PlayerRow, type ResultRow, type RuleVersionRow,
   type SeasonRow, type TournamentParticipantRow, type TournamentRow,
 } from "./mappers";
@@ -19,7 +19,7 @@ async function allResults(supabase: Awaited<ReturnType<typeof createClient>>): P
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase
       .from("results")
-      .select("id, category_id, rule_version_id, played_at, submitted_at, submitted_by, status, notes, parent_result_id, tournament_match_id, revision, result_participants(player_id, team_index, placement, absolute_position, score, time_ms), result_teams(team_index, placement, score)")
+      .select("id, category_id, rule_version_id, played_at, submitted_at, submitted_by, status, notes, proof_path, parent_result_id, tournament_match_id, revision, result_participants(player_id, team_index, placement, absolute_position, score, time_ms), result_teams(team_index, placement, score)")
       .order("played_at", { ascending: true })
       .order("id", { ascending: true })
       .range(from, from + PAGE - 1);
@@ -70,6 +70,21 @@ export const loadData = cache(async (): Promise<LoadedData> => {
   ]);
   for (const r of [players, games, categories, versions, seasons, tournaments, matches, tps, events])
     if (r.error) throw new Error(`Could not load data: ${r.error.message}`);
+
+  // New Trackmania campaigns appear automatically: if the current campaign's tracks
+  // are missing, add them (idempotent, tracks only, never results) and re-read.
+  const tm = (games.data as GameRow[]).find((g) => g.slug === "trackmania");
+  const label = currentCampaignLabel();
+  if (tm && label && !(categories.data as CategoryRow[]).some((c) => c.game_id === tm.id && c.group_label === label)) {
+    const { data: added } = await supabase.rpc("ensure_trackmania_campaigns");
+    if (added) {
+      const [c2, v2] = await Promise.all([
+        supabase.from("categories").select("*").order("display_order"),
+        supabase.from("category_rule_versions").select("id, category_id, version, rules, effective_from"),
+      ]);
+      if (!c2.error && !v2.error) { categories.data = c2.data; versions.data = v2.data; }
+    }
+  }
 
   const playerRows = players.data as PlayerRow[];
   const avatarUrls = new Map<string, string>();

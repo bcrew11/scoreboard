@@ -41,7 +41,10 @@ export default async function GamePage({ params, searchParams }: { params: Promi
     for (const [k, v] of Object.entries(extra)) p.set(k, v);
     return `?${p.toString()}`;
   };
-  const tabs = [{ label: "Overview", value: "overview", href: `/games/${slug}${qs({})}` }, ...cats.map((c) => ({ label: c.name, value: c.slug, href: `/games/${slug}${qs({ cat: c.slug })}` }))];
+  const looseCats = cats.filter((c) => !c.groupLabel);
+  const groups = [...new Map([...cats].filter((c) => c.groupLabel).sort((a, b) => (b.groupOrder ?? 0) - (a.groupOrder ?? 0)).map((c) => [c.groupLabel!, true])).keys()];
+  const tabCats = [...looseCats, ...(cat?.groupLabel ? [cat] : [])];
+  const tabs = [{ label: "Overview", value: "overview", href: `/games/${slug}${qs({})}` }, ...tabCats.map((c) => ({ label: c.name, value: c.slug, href: `/games/${slug}${qs({ cat: c.slug })}` }))];
   const gameContests = snap.contests.filter((c) => c.gameId === game.id);
   const records = snap.records.records.filter((r) => r.gameId === game.id && (!cat || r.categoryId === cat.id || r.categoryId === null));
 
@@ -60,10 +63,40 @@ export default async function GamePage({ params, searchParams }: { params: Promi
             <Stat label="Players" value={new Set(gameContests.flatMap((c) => c.sides.flatMap((s) => s.playerIds))).size} />
             <Stat label="Last played" text={gameContests.length ? formatDate(gameContests[gameContests.length - 1]!.playedAt, tz) : "—"} />
           </div>
-          <Panel className="lg:col-span-7" title="Categories" bodyClassName="p-0">
+          {groups.length > 0 && (
+            <Panel className="lg:col-span-12" title="Tracks" note="Select a track to see its leaderboard. Tiles show the house record.">
+              <div className="flex flex-col gap-2">
+                {groups.map((g, gi) => {
+                  const tracks = cats.filter((c) => c.groupLabel === g).sort((a, b) => a.displayOrder - b.displayOrder);
+                  const setCount = tracks.filter((t) => snap.records.records.some((r) => r.key === `best:${t.id}`)).length;
+                  return (
+                    <details key={g} open={gi === 0} className="group rounded-md border border-line">
+                      <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2.5 hover:bg-hover/50">
+                        <span className="text-sm font-medium">{g}</span>
+                        <span className="text-xs text-fg-3">{setCount} of {tracks.length} tracks with a record</span>
+                      </summary>
+                      <div className="grid grid-cols-3 gap-1.5 border-t border-line p-2 sm:grid-cols-5 lg:grid-cols-9">
+                        {tracks.map((t) => {
+                          const rec = snap.records.records.find((r) => r.key === `best:${t.id}`);
+                          return (
+                            <a key={t.id} href={`/games/${slug}${qs({ cat: t.slug })}`} className="flex min-w-0 flex-col rounded-md border border-line bg-bg-2 px-2 py-1.5 hover:border-line-strong hover:bg-hover">
+                              <span className="num text-sm font-semibold">{t.name.split(" - ").pop()}</span>
+                              <span className={`num truncate text-xs ${rec ? "text-accent" : "text-fg-3"}`}>{rec ? recordValue(rec, rec.current.value, d) : "—"}</span>
+                              <span className="truncate text-[11px] text-fg-3">{rec ? rec.current.holders.map((h) => player(h.playerId)?.displayName).join(", ") : "No record"}</span>
+                            </a>
+                          );
+                        })}
+                      </div>
+                    </details>
+                  );
+                })}
+              </div>
+            </Panel>
+          )}
+          {(looseCats.length > 0 || groups.length === 0) && <Panel className="lg:col-span-7" title="Categories" bodyClassName="p-0">
             {cats.length === 0 ? <EmptyState title="No categories">An administrator can add categories for this game.</EmptyState> : (
               <ul className="divide-y divide-line">
-                {cats.map((c) => {
+                {(groups.length ? looseCats : cats).map((c) => {
                   const cs = gameContests.filter((x) => x.categoryId === c.id);
                   const r = currentRules(c.id);
                   const rec = snap.records.records.find((x) => x.key === `best:${c.id}`);
@@ -85,7 +118,7 @@ export default async function GamePage({ params, searchParams }: { params: Promi
                 })}
               </ul>
             )}
-          </Panel>
+          </Panel>}
           <Panel className="lg:col-span-5" title="Game ratings" note="Career">
             {ratingLeaderboard(snap.careerRatings, `game:${game.id}`).length === 0 ? <EmptyState title="No game-wide rating">Categories in this game are rated separately, or no rated results yet.</EmptyState> : (
               <ol className="flex flex-col gap-2 text-[13px]">
@@ -96,7 +129,7 @@ export default async function GamePage({ params, searchParams }: { params: Promi
             )}
           </Panel>
           <Panel className="lg:col-span-7" title="Recent results"><ResultList contests={pf.player ? filterContests(gameContests, { playerId: pf.player.id }) : gameContests} names={snap.names} showGame={false} timeZone={tz} limit={12} /></Panel>
-          <Panel className="lg:col-span-5" title="Records"><RecordList records={records} snap={snap} d={d} tz={tz} /></Panel>
+          <Panel className="lg:col-span-5" title="Records" note={records.length > 12 ? "Most recent" : undefined}><RecordList records={[...records].sort((a, b) => b.current.establishedAt - a.current.establishedAt).slice(0, 12)} snap={snap} d={d} tz={tz} /></Panel>
         </div>
       ) : (() => {
         const r = currentRules(cat.id);

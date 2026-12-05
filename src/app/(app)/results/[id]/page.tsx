@@ -25,6 +25,7 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
   const snap = buildSnapshot(d);
   const ratingEvents = snap.careerRatings.events.filter((e) => e.resultId === id);
   const supabase = await createClient();
+  const proofUrl = r.proofPath ? (await supabase.storage.from("proofs").createSignedUrl(r.proofPath, 3600)).data?.signedUrl ?? null : null;
   const { data: revisions } = viewer.isMember
     ? await supabase.from("result_revisions").select("revision, action, reason, changed_at").eq("result_id", id).order("changed_at")
     : { data: [] as { revision: number; action: string; reason: string | null; changed_at: string }[] };
@@ -65,6 +66,14 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
             </tbody>
           </table>
           {r.notes && <p className="mt-3 text-sm text-fg-2">{r.notes}</p>}
+          {r.proofPath && (
+            <figure className="mt-4">
+              <figcaption className="label mb-2">Record photo</figcaption>
+              {proofUrl
+                ? <a href={proofUrl} target="_blank" rel="noreferrer">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={proofUrl} alt="Photo submitted as proof of this result" className="max-h-96 rounded-md border border-line object-contain" /></a>
+                : <p className="text-sm text-fg-3">The photo could not be loaded.</p>}
+            </figure>
+          )}
           {children.length > 0 && <p className="mt-3 text-xs text-fg-3">Includes {children.length} linked result{children.length === 1 ? "" : "s"}; this result is not rated separately.</p>}
           {r.parentResultId && <p className="mt-3 text-xs text-fg-3">Part of <Link href={`/results/${r.parentResultId}`} className="underline">a larger result</Link>.</p>}
           {!r.countsForCareer && <p className="mt-3 text-xs text-fg-3">Tournament match; this tournament does not count toward career statistics.</p>}

@@ -18,7 +18,8 @@ export default async function AdminGame({ params, searchParams }: { params: Prom
   const { raw, dataset: d } = await loadData();
   const g = raw.games.find((x) => x.id === id);
   if (!g) notFound();
-  const cats = raw.categories.filter((c) => c.game_id === id);
+  const cats = raw.categories.filter((c) => c.game_id === id)
+    .sort((a, b) => (b.group_order ?? 0) - (a.group_order ?? 0) || a.display_order - b.display_order);
   return (
     <>
       <PageHeader title={g.name} />
@@ -41,7 +42,7 @@ export default async function AdminGame({ params, searchParams }: { params: Prom
               <input type="hidden" name="game" value={g.id} />
               <Input name="name" placeholder="Name, e.g. a track" required maxLength={60} />
               <Input name="description" placeholder="Description (optional)" maxLength={500} />
-              <RulesFields />
+              <RulesFields defaults={{ requireRecordProof: g.slug === "trackmania" }} />
               <Button type="submit" variant="primary">Create category</Button>
             </form>
           </Panel>
