@@ -10,7 +10,9 @@ export default function SetPasswordPage() {
   const router = useRouter();
   const [a, setA] = useState("");
   const [b, setB] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  // An expired or invalid invitation arrives as #error_description=… in the URL.
+  const [error, setError] = useState<string | null>(() =>
+    typeof window === "undefined" ? null : new URLSearchParams(window.location.hash.slice(1)).get("error_description")?.replace(/\+/g, " ") ?? null);
   const [pending, setPending] = useState(false);
 
   // Supabase's default invitation email lands here with the session in the URL
@@ -18,10 +20,8 @@ export default function SetPasswordPage() {
   useEffect(() => {
     const hash = new URLSearchParams(window.location.hash.slice(1));
     const access_token = hash.get("access_token"), refresh_token = hash.get("refresh_token");
-    const failure = hash.get("error_description");
-    if (failure) { setError(failure.replace(/\+/g, " ")); return; }
     if (!access_token || !refresh_token) return;
-    getBrowserClient().auth.setSession({ access_token, refresh_token }).then(({ error }) => {
+    getBrowserClient().auth.setSession({ access_token, refresh_token }).then(({ error }: { error: unknown }) => {
       if (error) setError("This invitation link has expired. Ask an administrator to send a new one.");
       window.history.replaceState(null, "", window.location.pathname);
     });
