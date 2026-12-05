@@ -43,7 +43,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           .map((c) => {
             const row = raw.categories.find((x) => x.id === c.id)!;
             const v = raw.versions.find((x) => x.category_id === c.id && x.version === row.current_version);
-            return v ? { id: c.id, gameId: g.id, name: c.name, rules: parseStoredRules(v.rules), group: c.groupLabel ?? null, groupOrder: c.groupOrder ?? 0 } : null;
+            return v ? { id: c.id, gameId: g.id, slug: c.slug, name: c.name, rules: parseStoredRules(v.rules), group: c.groupLabel ?? null, groupOrder: c.groupOrder ?? 0 } : null;
           })
           .filter((c): c is NonNullable<typeof c> => c !== null),
       })),

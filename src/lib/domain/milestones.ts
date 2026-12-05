@@ -4,7 +4,7 @@
  */
 import type { RatingEvent } from "./elo";
 import type { HouseRecord, PersonalBest } from "./records";
-import { contestOutcome, pairwiseOutcomes } from "./stats";
+import { contestOutcome, inGeneralHeadToHead, pairwiseOutcomes } from "./stats";
 import type { Contest } from "./types";
 
 export interface Milestone {
@@ -67,7 +67,7 @@ export function computeMilestones(
         if (cfg.streakThresholds.includes(s))
           out.push({ key: `streak:${s}:${pid}:${c.resultId}`, playerId: pid, kind: "streak", label: `${s} consecutive victories`, at: c.playedAt, resultId: c.resultId, gameId: c.gameId });
       }
-    for (const p of pairwiseOutcomes(c)) {
+    for (const p of inGeneralHeadToHead(c) ? pairwiseOutcomes(c) : []) {
       if (!p.winner || !p.loser) continue;
       if (!beaten.has(p.winner)) beaten.set(p.winner, new Set());
       beaten.get(p.winner)!.add(p.loser);

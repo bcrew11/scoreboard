@@ -129,7 +129,14 @@ export interface PlayerStats {
   placementDistribution: Record<number, number>;
 }
 
-export function playerStats(contests: Contest[], playerId: string): PlayerStats {
+/** Whether a contest feeds the general head-to-head (some categories keep their own). */
+export const inGeneralHeadToHead = (c: Contest) => c.rules.countsInHeadToHead !== false;
+
+/**
+ * @param opts.allHeadToHead include categories that keep their own head-to-head
+ *   (use when the contests are already limited to one category).
+ */
+export function playerStats(contests: Contest[], playerId: string, opts: { allHeadToHead?: boolean } = {}): PlayerStats {
   let wins = 0, losses = 0, draws = 0, twoSided = 0, placementContests = 0, firsts = 0, podiums = 0, attempts = 0, contestsN = 0;
   let pw = 0, pl = 0, pd = 0;
   const places: number[] = [];
@@ -157,7 +164,7 @@ export function playerStats(contests: Contest[], playerId: string): PlayerStats 
       if (side.place === 1) firsts++;
       if (side.place <= 3) podiums++;
     }
-    for (const p of pairwiseOutcomes(c)) {
+    for (const p of opts.allHeadToHead || inGeneralHeadToHead(c) ? pairwiseOutcomes(c) : []) {
       if (!p.players.includes(playerId)) continue;
       if (p.draw) pd++; else if (p.winner === playerId) pw++; else pl++;
     }
@@ -206,10 +213,11 @@ export interface Meeting {
 }
 
 /** Every contest in which A and B were on opposing sides. */
-export function meetings(contests: Contest[], a: string, b: string): Meeting[] {
+export function meetings(contests: Contest[], a: string, b: string, opts: { allHeadToHead?: boolean } = {}): Meeting[] {
   const out: Meeting[] = [];
   for (const c of contests) {
     if (c.kind !== "versus") continue;
+    if (!opts.allHeadToHead && !inGeneralHeadToHead(c)) continue;
     const sa = sideOf(c, a), sb = sideOf(c, b);
     if (!sa || !sb || sa === sb) continue;
     const direct = isTwoSided(c);
@@ -245,8 +253,8 @@ export interface HeadToHead {
   history: Meeting[];
 }
 
-export function headToHead(contests: Contest[], a: string, b: string): HeadToHead {
-  const ms = meetings(contests, a, b);
+export function headToHead(contests: Contest[], a: string, b: string, opts: { allHeadToHead?: boolean } = {}): HeadToHead {
+  const ms = meetings(contests, a, b, opts);
   const tally = () => ({ wins: 0, losses: 0, draws: 0 });
   const direct = tally(), pairwise = tally(), combined = tally();
   const byGame = new Map<string, ReturnType<typeof tally>>();
@@ -296,14 +304,14 @@ export function headToHead(contests: Contest[], a: string, b: string): HeadToHea
 }
 
 /** Matrix of combined head-to-head records: matrix[a][b] = a's record against b. */
-export function headToHeadMatrix(contests: Contest[], playerIds: string[]) {
+export function headToHeadMatrix(contests: Contest[], playerIds: string[], opts: { allHeadToHead?: boolean } = {}) {
   const m: Record<string, Record<string, { wins: number; losses: number; draws: number }>> = {};
   for (const a of playerIds) {
     m[a] = {};
     for (const b of playerIds) if (a !== b) m[a]![b] = { wins: 0, losses: 0, draws: 0 };
   }
   for (const c of contests)
-    for (const p of pairwiseOutcomes(c)) {
+    for (const p of opts.allHeadToHead || inGeneralHeadToHead(c) ? pairwiseOutcomes(c) : []) {
       const [x, y] = p.players;
       if (!m[x]?.[y] || !m[y]?.[x]) continue;
       if (p.draw) { m[x]![y]!.draws++; m[y]![x]!.draws++; }

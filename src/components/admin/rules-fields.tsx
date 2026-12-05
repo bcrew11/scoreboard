@@ -42,11 +42,16 @@ export function RulesFields({ rules, defaults }: { rules?: CategoryRules; defaul
         {box("contributesToRatings", "Contributes to ratings", r?.contributesToRatings ?? true)}
         {box("contributesToRecords", "Contributes to records and personal bests", r?.contributesToRecords ?? true)}
         {box("establishesRecords", "Establishes house records", r?.establishesRecords ?? true)}
+        {box("countsInHeadToHead", "Counts toward the general head-to-head", r?.countsInHeadToHead ?? true)}
+        {box("hideInEntry", "Hidden when adding results (entered through a session)", r?.hideInEntry ?? false)}
         {box("requireRecordProof", "New records need a photo (time trials and high scores)", r?.requireRecordProof ?? defaults?.requireRecordProof ?? false)}
       </div>
       <div className="flex flex-wrap gap-3">
         <label className="flex flex-col gap-1 text-xs text-fg-2">Multiplayer order from
           <select name="placementFrom" defaultValue={r?.placementFrom ?? "order"} className="h-8 rounded-md border border-line bg-bg-2 px-2 text-[13px]"><option value="order">Finishing order</option><option value="score">Total points (e.g. VS)</option></select>
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-fg-2" title="For a session ranked by race wins: the slug of the category that stores its races">Session races category
+          <input name="sessionRacesCategory" defaultValue={r?.sessionRacesCategory ?? ""} placeholder="e.g. hot-seat-races" maxLength={60} className="h-8 w-40 rounded-md border border-line bg-bg-2 px-2 text-[13px]" />
         </label>
         <label className="flex flex-col gap-1 text-xs text-fg-2">Rating pool
           <select name="ratingScope" defaultValue={r?.ratingScope ?? "game"} className="h-8 rounded-md border border-line bg-bg-2 px-2 text-[13px]"><option value="game">Shared with game</option><option value="category">This category only</option></select>

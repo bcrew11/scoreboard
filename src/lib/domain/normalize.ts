@@ -238,7 +238,15 @@ export function compareChrono(
  */
 export function toContests(results: RawResult[]): Contest[] {
   const official = results.filter((r) => r.status === "official" && r.countsForCareer);
-  const parentsWithChildren = new Set(official.map((r) => r.parentResultId).filter(Boolean) as string[]);
+  const poolOf = (r: RawResult) => (r.rules.ratingScope === "category" ? `cat:${r.categoryId}` : `game:${r.gameId}`);
+  // A parent (Grand Prix, Hot Seat session) is not rated again when its own children
+  // are rated in the same pool; children rated in a separate pool leave it rated.
+  const childPools = new Map<string, Set<string>>();
+  for (const r of official) {
+    if (!r.parentResultId || !r.rules.contributesToRatings) continue;
+    if (!childPools.has(r.parentResultId)) childPools.set(r.parentResultId, new Set());
+    childPools.get(r.parentResultId)!.add(poolOf(r));
+  }
   const contests: Contest[] = official.map((r) => {
     const solo = isSoloFormat(r.rules.format);
     let sides: Side[];
@@ -272,7 +280,7 @@ export function toContests(results: RawResult[]): Contest[] {
       kind: solo ? "solo" : "versus",
       sides,
       ratingPool: r.rules.ratingScope === "category" ? `cat:${r.categoryId}` : `game:${r.gameId}`,
-      rated: !solo && r.rules.contributesToRatings && !parentsWithChildren.has(r.id) && sides.length >= 2,
+      rated: !solo && r.rules.contributesToRatings && !childPools.get(r.id)?.has(poolOf(r)) && sides.length >= 2,
       tournamentMatchId: r.tournamentMatchId,
     };
   });

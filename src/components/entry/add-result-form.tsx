@@ -47,6 +47,7 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
   const [done, setDone] = useState<{ ids: string[]; status: string } | null>(null);
   // Several races in one session (finishing-order categories): race 1 uses `order`, the rest live here.
   const [extraRaces, setExtraRaces] = useState<{ key: string; rows: PlacementRow[] }[]>([]);
+  const [race1Key, setRace1Key] = useState(() => crypto.randomUUID());
   const [pending, start] = useTransition();
   const online = useOnline();
   // This form only renders in the browser (inside the entry sheet), so local storage is available.
@@ -133,10 +134,23 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
 
   const built = build();
   const resolution = rules && selected.length ? resolveSubmission(rules, built.participants, built.teams) : null;
-  const multiRace = extraRaces.length > 0 && fmt === "multiplayer_placement" && rules?.placementFrom !== "score";
-  const races = multiRace ? [{ key, rows: order }, ...extraRaces.map((r) => ({ key: r.key, rows: syncRows(r.rows) }))] : [];
-  const raceResolutions = races.map((r) => resolveSubmission(rules!, rowsToParticipants(r.rows), []));
+  // Session categories (Hot Seat): races are entered here and saved to their own category,
+  // then the session is saved ranked by race wins, with the races linked to it.
+  const racesCategory = rules?.sessionRacesCategory && category
+    ? data.games.find((g) => g.id === category.gameId)?.categories.find((c) => c.slug === rules.sessionRacesCategory) ?? null
+    : null;
+  const isSession = Boolean(racesCategory);
+  const raceRules = isSession ? racesCategory!.rules : rules;
+  const multiRace = isSession || (extraRaces.length > 0 && fmt === "multiplayer_placement" && rules?.placementFrom !== "score");
+  const races = multiRace ? [{ key: isSession ? race1Key : key, rows: order }, ...extraRaces.map((r) => ({ key: r.key, rows: syncRows(r.rows) }))] : [];
+  const raceResolutions = races.map((r) => resolveSubmission(raceRules!, rowsToParticipants(r.rows), []));
   const raceError = raceResolutions.findIndex((r) => !r.ok);
+  const sessionWins = new Map<string, number>();
+  for (const r of raceResolutions) if (r.ok) for (const p of r.value.participants) if (p.placement === 1) sessionWins.set(p.playerId, (sessionWins.get(p.playerId) ?? 0) + 1);
+  const sessionLeaders = (() => {
+    const max = Math.max(0, ...sessionWins.values());
+    return max > 0 ? selected.filter((id) => sessionWins.get(id) === max).map((id) => players.get(id)?.name) : [];
+  })();
   const raceWinners = raceResolutions.map((r) => (r.ok ? r.value.participants.filter((p) => p.placement === 1).map((p) => players.get(p.playerId)?.name).join(" & ") : "?"));
   const soloValue = solo && selected[0] ? (fmt === "fastest_time" ? times[selected[0]] : scores[selected[0]]) ?? null : null;
   const needsProof = Boolean(rules?.requireRecordProof && category && soloValue != null && setsOrTiesRecord(fmt!, soloValue, data.recordBests[category.id] ?? null));
@@ -153,6 +167,7 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
     if (!keepPlayers) setSelected([]);
     setExtraRaces([]);
     setKey(crypto.randomUUID());
+    setRace1Key(crypto.randomUUID());
     setDone(null);
     setError(null);
   };
@@ -168,7 +183,7 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
       let status = "official";
       for (let i = 0; i < n; i++) {
         const res = await submitResult({
-          categoryId: category.id,
+          categoryId: isSession ? racesCategory!.id : category.id,
           participants: rowsToParticipants(races[i]!.rows),
           teams: [],
           notes: notes.trim() || undefined,
@@ -183,6 +198,25 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
         }
         ids.push(res.data.id);
         status = res.data.status;
+      }
+      if (isSession) {
+        // Session result: each player's number of race wins; the most wins takes the session.
+        const session = await submitResult({
+          categoryId: category.id,
+          participants: selected.map((id) => ({ playerId: id, score: sessionWins.get(id) ?? 0 })),
+          teams: [],
+          notes: notes.trim() || undefined,
+          idempotencyKey: key,
+          playedAt: new Date(base + n * 1000).toISOString(),
+          childResultIds: ids,
+        });
+        if (!session.ok) {
+          setError(`All ${n} races were saved, but the session could not be: ${session.error} Submitting again will not duplicate the races.`);
+          router.refresh();
+          return;
+        }
+        ids.unshift(session.data.id);
+        status = session.data.status;
       }
       local.pushRecentGame(category.gameId);
       local.saveGroup(category.id, selected);
@@ -244,7 +278,7 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
       <div className="flex flex-col items-center gap-4 py-6 text-center" aria-live="polite">
         <span className="flex h-11 w-11 items-center justify-center rounded-full border border-line"><Check size={20} /></span>
         <div>
-          <p className="font-medium">{done.status === "pending" ? "Submitted for confirmation" : done.ids.length > 1 ? `${done.ids.length} races recorded` : "Result recorded"}</p>
+          <p className="font-medium">{done.status === "pending" ? "Submitted for confirmation" : isSession ? `Session recorded · ${done.ids.length - 1} race${done.ids.length === 2 ? "" : "s"}` : done.ids.length > 1 ? `${done.ids.length} races recorded` : "Result recorded"}</p>
           <p className="mt-1 text-sm text-fg-2">{category?.name} · {done.ids.length > 1 ? `Winners: ${raceWinners.join(", ")}` : preview(resolution, players, rules?.decimals ?? 0)}</p>
         </div>
         <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-4">
@@ -293,7 +327,7 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
         ) : (
           <Section label={game.name} back={() => { setGameId(null); setGroup(null); }}>
             {(() => {
-              const loose = game.categories.filter((c) => !c.group);
+              const loose = game.categories.filter((c) => !c.group && !c.rules.hideInEntry);
               const groups = [...new Map(game.categories.filter((c) => c.group).sort((a, b) => b.groupOrder - a.groupOrder).map((c) => [c.group!, c.groupOrder])).keys()];
               const active = group && groups.includes(group) ? group : groups[0] ?? null;
               return (
@@ -371,7 +405,7 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
       </Section>
 
       {selected.length > 0 && (
-        <Section label={solo ? (fmt === "fastest_time" ? rules!.labels.time ?? "Time" : scoreLabel) : twoPlayer ? "Result" : fmt === "team" ? "Teams" : rules!.placementFrom === "score" ? "Total points" : "Finishing order"}>
+        <Section label={solo ? (fmt === "fastest_time" ? rules!.labels.time ?? "Time" : scoreLabel) : twoPlayer ? "Result" : fmt === "team" ? "Teams" : isSession ? "Races" : rules!.placementFrom === "score" ? "Total points" : "Finishing order"}>
           {fmt === "fastest_time" && <TimeInput label="Time" value={times[selected[0]!] ?? null} onChange={(v) => setTimes({ [selected[0]!]: v })} />}
 
           {(fmt === "highest_score" || fmt === "lowest_score") && (
@@ -399,7 +433,7 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
             </div>
           )}
 
-          {fmt === "multiplayer_placement" && rules!.placementFrom === "score" && (
+          {fmt === "multiplayer_placement" && rules!.placementFrom === "score" && !isSession && (
             <div className="flex flex-col gap-2">
               <p className="text-xs text-fg-3">Enter each player&apos;s total points. The order is worked out from the totals.</p>
               {selected.map((id) => (
@@ -411,19 +445,20 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
             </div>
           )}
 
-          {fmt === "multiplayer_placement" && rules!.placementFrom !== "score" && (
+          {fmt === "multiplayer_placement" && (rules!.placementFrom !== "score" || isSession) && (
             <div className="flex flex-col gap-4">
               {multiRace && <div className="label -mb-2">Race 1</div>}
-              <PlacementList rows={order} onChange={setOrder} players={players} showAbsolute={rules!.trackAbsolutePosition}
-                scoreLabel={rules!.scoreRequired || rules!.labels.score ? scoreLabel : null} />
+              {isSession && <p className="-mb-2 text-xs text-fg-3">Set who finished where in each race. Whoever wins the most races takes the session, which counts as a head-to-head win. Each race also counts on its own Hot Seat race leaderboard.</p>}
+              <PlacementList rows={order} onChange={setOrder} players={players} showAbsolute={raceRules!.trackAbsolutePosition}
+                scoreLabel={!isSession && (rules!.scoreRequired || rules!.labels.score) ? scoreLabel : null} />
               {multiRace && extraRaces.map((race, i) => (
                 <div key={race.key} className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between">
                     <span className="label">Race {i + 2}</span>
                     <button type="button" onClick={() => setExtraRaces((rs) => rs.filter((r) => r.key !== race.key))} className="text-xs text-fg-3 hover:text-fg">Remove</button>
                   </div>
-                  <PlacementList rows={syncRows(race.rows)} players={players} showAbsolute={rules!.trackAbsolutePosition}
-                    scoreLabel={rules!.scoreRequired || rules!.labels.score ? scoreLabel : null}
+                  <PlacementList rows={syncRows(race.rows)} players={players} showAbsolute={raceRules!.trackAbsolutePosition}
+                    scoreLabel={!isSession && (rules!.scoreRequired || rules!.labels.score) ? scoreLabel : null}
                     onChange={(rows) => setExtraRaces((rs) => rs.map((r) => (r.key === race.key ? { ...r, rows } : r)))} />
                 </div>
               ))}
@@ -528,7 +563,7 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
         <span className="label mr-2">Preview</span>
         {multiRace
           ? raceError === -1
-            ? <span className="num">{races.length} races · winners {raceWinners.join(", ")}</span>
+            ? <span className="num">{isSession ? `${sessionLeaders.length > 1 ? "Tied" : "Session"}: ${sessionLeaders.join(" & ")} · ` : ""}{races.length} race{races.length === 1 ? "" : "s"} · winners {raceWinners.join(", ")}</span>
             : <span className="text-fg-2">Race {raceError + 1}: {(raceResolutions[raceError] as { errors: string[] }).errors[0]}</span>
           : resolution == null ? <span className="text-fg-3">Select players</span> : resolution.ok ? preview(resolution, players, rules!.decimals) : <span className="text-fg-2">{resolution.errors[0]}</span>}
       </div>
@@ -539,7 +574,7 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
 
       <div className="safe-bottom sticky bottom-0 -mx-5 grid grid-cols-2 gap-2 border-t border-line bg-surface px-5 pt-3">
         <Button size="lg" onClick={() => submit(true)} disabled={!canSubmit}>Submit and add another</Button>
-        <Button size="lg" variant="primary" onClick={() => submit(false)} disabled={!canSubmit}>{pending ? "Saving…" : multiRace ? `Submit ${races.length} races` : "Submit"}</Button>
+        <Button size="lg" variant="primary" onClick={() => submit(false)} disabled={!canSubmit}>{pending ? "Saving…" : isSession ? `Submit session (${races.length} race${races.length === 1 ? "" : "s"})` : multiRace ? `Submit ${races.length} races` : "Submit"}</Button>
       </div>
     </div>
   );

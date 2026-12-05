@@ -63,6 +63,18 @@ export const categoryRulesSchema = z
      * total points (e.g. Mario Kart VS: any number of races, only total points count).
      */
     placementFrom: z.enum(["order", "score"]).default("order"),
+    /**
+     * Whether results count toward the general head-to-head records and matrix.
+     * Off for categories with their own player-vs-player records (Hot Seat races).
+     */
+    countsInHeadToHead: z.boolean().default(true),
+    /**
+     * Session categories (e.g. Hot Seat): the slug of the category in the same game
+     * where the session's individual races are saved. The session is ranked by race wins.
+     */
+    sessionRacesCategory: z.string().max(60).nullable().default(null),
+    /** Hidden from the game list when adding a result (entered through its session instead). */
+    hideInEntry: z.boolean().default(false),
     /** Solo formats: a result that sets or ties the house record must include a photo. */
     requireRecordProof: z.boolean().default(false),
     /** Record the in-game absolute finishing position (e.g. Mario Kart position among 12 including CPUs). */
@@ -101,6 +113,8 @@ export const categoryRulesSchema = z
       ctx.addIssue({ code: "custom", path: ["minParticipants"], message: "Individual performance formats take one player per result." });
     if (r.placementFrom === "score" && r.format !== "multiplayer_placement")
       ctx.addIssue({ code: "custom", path: ["placementFrom"], message: "Ranking by points applies to multiplayer placement only." });
+    if (r.sessionRacesCategory && (r.format !== "multiplayer_placement" || r.placementFrom !== "score"))
+      ctx.addIssue({ code: "custom", path: ["sessionRacesCategory"], message: "Sessions must be multiplayer placement ranked by points (race wins)." });
     if (r.requireRecordProof && !isSoloFormat(r.format))
       ctx.addIssue({ code: "custom", path: ["requireRecordProof"], message: "Record photos apply to individual performance formats only." });
     if (r.format === "multiplayer_placement" && r.minParticipants < 2)

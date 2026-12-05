@@ -17,7 +17,7 @@ export function VersusLeaderboard({ d, snap, pool, contests, rules, minContests,
   const ids = [...new Set(contests.flatMap((c) => c.sides.flatMap((s) => s.playerIds)))];
   if (!ids.length) return <EmptyState title="No results in this selection" />;
   const placement = rules.format === "multiplayer_placement" || (rules.format === "team" && rules.maxTeams > 2);
-  const stats = ids.map((id) => ({ id, s: playerStats(contests, id), r: ratings?.get(id) }));
+  const stats = ids.map((id) => ({ id, s: playerStats(contests, id, { allHeadToHead: true }), r: ratings?.get(id) }));
   stats.sort((a, b) => Number(a.s.contests < minContests) - Number(b.s.contests < minContests) || (b.r?.rating ?? 0) - (a.r?.rating ?? 0));
   const columns: Column[] = [
     { label: "#", width: "2.5rem" }, { label: "Player" },

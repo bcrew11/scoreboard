@@ -28,6 +28,11 @@ export default async function HeadToHeadPage({ searchParams }: { searchParams: S
   const b = d.players.find((p) => p.slug === one(sp.b) && p.id !== a?.id) ?? players.find((p) => p.id !== a?.id);
   const h = a && b ? headToHead(snap.contests, a.id, b.id) : null;
   const matrix = headToHeadMatrix(snap.contests, players.map((p) => p.id));
+  // Categories with their own player-vs-player records (e.g. Hot Seat races).
+  const separateCats = [...new Set(snap.contests.filter((c) => c.rules.countsInHeadToHead === false).map((c) => c.categoryId))];
+  const separate = a && b ? separateCats
+    .map((catId) => ({ catId, h: headToHead(snap.contests.filter((c) => c.categoryId === catId), a.id, b.id, { allHeadToHead: true }) }))
+    .filter((x) => x.h.meetings > 0) : [];
   const sel = "h-9 rounded-md border border-line bg-surface px-3 text-sm";
 
   return (
@@ -88,6 +93,19 @@ export default async function HeadToHeadPage({ searchParams }: { searchParams: S
           <Panel className="lg:col-span-6" title="By category">
             {h.byCategory.size ? <ul className="flex flex-col gap-2 text-[13px]">{[...h.byCategory.entries()].map(([c, t]) => <li key={c} className="flex justify-between"><span className="text-fg-2">{snap.names.category(c)}</span><span className="num">{formatRecord(t.wins, t.losses, t.draws, true)}</span></li>)}</ul> : <EmptyState title="No shared categories" />}
           </Panel>
+          {separate.map(({ catId, h: sh }) => (
+            <Panel key={catId} className="lg:col-span-12" title={`${snap.names.game(d.categories.find((c) => c.id === catId)?.gameId ?? "")} · ${snap.names.category(catId)}`} note="Separate from the head-to-head record above">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-6">
+                <Stat label="Record" text={<span className="num">{formatRecord(sh.combined.wins, sh.combined.losses, sh.combined.draws)}</span>} sub={`${a.displayName} first`} />
+                <Stat label={`${a.displayName} win %`} value={sh.combined.wins + sh.combined.losses + sh.combined.draws ? sh.combined.wins / (sh.combined.wins + sh.combined.losses + sh.combined.draws) : null} kind="pct" />
+                <Stat label="Races together" value={sh.meetings} />
+                <Stat label="Current streak" size="sm" text={sh.currentStreak ? `${sh.currentStreak.type === "draw" ? "Draws" : sh.currentStreak.type === "win" ? a.displayName : b.displayName} ${sh.currentStreak.length}` : "—"} />
+                <Stat label="Longest streaks" size="sm" text={<span className="num">{sh.longestStreakA} · {sh.longestStreakB}</span>} sub={`${a.displayName} · ${b.displayName}`} />
+                <Stat label="Last 10" size="sm" text={<span className="num">{formatRecord(sh.lastTen.filter((o) => o === "win").length, sh.lastTen.filter((o) => o === "loss").length, sh.lastTen.filter((o) => o === "draw").length)}</span>} sub={<FormDots outcomes={sh.lastFive} />} />
+              </div>
+            </Panel>
+          ))}
+
           <Panel className="lg:col-span-12" title="Shared match history">
             <ResultList contests={h.history.map((m) => m.contest)} names={snap.names} timeZone={tz} limit={50} highlightPlayer={a.id} />
           </Panel>
