@@ -1,0 +1,5 @@
+# Minimal Supabase CLI configuration. Migrations live in supabase/migrations.
+project_id = "scoreboard"
+
+[db]
+major_version = 16

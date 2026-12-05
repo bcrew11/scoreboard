@@ -1,6 +1,6 @@
 "use client";
 import { Minus, Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { formatTime, parseTime } from "@/lib/domain/format";
 import { cn } from "../ui/cn";
 
@@ -9,7 +9,13 @@ export function NumberStepper({ value, onChange, min, max, step = 1, decimals = 
   value: number | null; onChange: (v: number | null) => void; min?: number | null; max?: number | null; step?: number; decimals?: number; label: string; id?: string;
 }) {
   const [text, setText] = useState(value == null ? "" : String(value));
-  useEffect(() => { setText(value == null ? "" : String(value)); }, [value]);
+  const [synced, setSynced] = useState(value);
+  // Adopt changes made from outside (steppers, reset) without an effect.
+  if (value !== synced) {
+    setSynced(value);
+    const parsed = text.trim() === "" ? null : Number(text.replace(",", "."));
+    if (parsed !== value) setText(value == null ? "" : String(value));
+  }
   const clamp = (v: number) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, v));
   const bump = (d: number) => onChange(clamp(Number(((value ?? (d > 0 ? (min ?? 0) - step : (min ?? 0) + step)) + d).toFixed(decimals))));
   return (

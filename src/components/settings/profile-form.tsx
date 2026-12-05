@@ -42,7 +42,8 @@ export function ProfileForm({ playerId, name, avatarUrl }: { playerId: string | 
         await signOut();
         // Remove cached pages from this device so private data is not viewable offline after signing out.
         if ("caches" in window) for (const k of await caches.keys()) await caches.delete(k);
-        window.location.href = "/login";
+        router.replace("/login");
+        router.refresh();
       }}><Button type="submit" variant="ghost" className="-ml-3">Sign out</Button></form>
     </div>
   );

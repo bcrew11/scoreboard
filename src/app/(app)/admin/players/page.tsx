@@ -2,7 +2,7 @@ import { ConfirmButton } from "@/components/admin/confirm-button";
 import { Flash } from "@/components/admin/flash";
 import { Badge } from "@/components/ui/bits";
 import { Button } from "@/components/ui/button";
-import { Input, Select } from "@/components/ui/fields";
+import { Input } from "@/components/ui/fields";
 import { PageHeader, Panel } from "@/components/ui/panel";
 import { createPlayer, inviteUser, setPlayerArchived, updateAccount, updatePlayer } from "@/lib/actions/admin";
 import { loadData } from "@/lib/data/load";

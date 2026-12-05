@@ -3,19 +3,23 @@ import { motion } from "motion/react";
 import { PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { cn } from "../ui/cn";
 import { Kbd } from "../ui/bits";
 import { useAddResult } from "../entry/add-result-context";
 import { isActive, NAV, NAV_FOOTER, type NavItem } from "./nav";
 import { Wordmark } from "./wordmark";
 
+// Collapsed state is a per-device preference kept in local storage.
+const listeners = new Set<() => void>();
+const subscribeSidebar = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+const readSidebar = () => { try { return localStorage.getItem("sb-sidebar") === "1"; } catch { return false; } };
+
 export function Sidebar({ isAdmin, isMember }: { isAdmin: boolean; isMember: boolean }) {
   const pathname = usePathname();
-  const [collapsed, setCollapsed] = useState(false);
+  const collapsed = useSyncExternalStore(subscribeSidebar, readSidebar, () => false);
   const { open } = useAddResult();
-  useEffect(() => { try { setCollapsed(localStorage.getItem("sb-sidebar") === "1"); } catch {} }, []);
-  const toggle = () => setCollapsed((c) => { try { localStorage.setItem("sb-sidebar", c ? "0" : "1"); } catch {} return !c; });
+  const toggle = () => { try { localStorage.setItem("sb-sidebar", collapsed ? "0" : "1"); } catch {} listeners.forEach((l) => l()); };
 
   const item = (n: NavItem) => {
     const active = isActive(pathname, n.href);

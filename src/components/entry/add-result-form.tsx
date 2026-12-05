@@ -1,10 +1,11 @@
 "use client";
 import { Check, ChevronLeft, RotateCcw, Star, Undo2, WifiOff } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { submitResult, voidResult, type SubmitInput } from "@/lib/actions/results";
 import { FORMAT_LABELS, isSoloFormat } from "@/lib/domain/rules";
 import { formatNumber, formatTime, ordinal } from "@/lib/domain/format";
+import { useOnline } from "@/lib/hooks/use-online";
 import { resolveSubmission, type SubmissionParticipant, type SubmissionTeam } from "@/lib/domain/normalize";
 import { Avatar } from "../ui/bits";
 import { Button } from "../ui/button";
@@ -29,8 +30,8 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
   const [scores, setScores] = useState<Record<string, number | null>>({});
   const [times, setTimes] = useState<Record<string, number | null>>({});
   const [winner, setWinner] = useState<string | "draw" | null>(null);
-  const [order, setOrder] = useState<PlacementRow[]>([]);
-  const [teams, setTeams] = useState<Record<string, number>>({});
+  const [orderState, setOrder] = useState<PlacementRow[]>([]);
+  const [teamState, setTeams] = useState<Record<string, number>>({});
   const [teamScores, setTeamScores] = useState<Record<number, number | null>>({});
   const [teamWinner, setTeamWinner] = useState<number | "draw" | null>(null);
   const [notes, setNotes] = useState("");
@@ -41,19 +42,11 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ id: string; status: string } | null>(null);
   const [pending, start] = useTransition();
-  const [online, setOnline] = useState(true);
-  const [recent, setRecent] = useState<string[]>([]);
-  const [favs, setFavs] = useState<string[]>([]);
-
-  useEffect(() => {
-    setRecent(local.recentGames());
-    setFavs(local.favoriteCategories());
-    setOnline(navigator.onLine);
-    const on = () => setOnline(true), off = () => setOnline(false);
-    window.addEventListener("online", on);
-    window.addEventListener("offline", off);
-    return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
-  }, []);
+  const online = useOnline();
+  // This form only renders in the browser (inside the entry sheet), so local storage is available.
+  const [recent] = useState<string[]>(() => local.recentGames());
+  const [favs, setFavs] = useState<string[]>(() => local.favoriteCategories());
+  const [maxPlayedAt] = useState(() => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16));
 
   const rules = category?.rules;
   const fmt = rules?.format;
@@ -71,19 +64,17 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
     else setSelected(data.myPlayerId ? [data.myPlayerId] : []);
   };
 
-  useEffect(() => {
-    // Keep the finishing-order list in sync with the selected players.
-    setOrder((prev) => {
-      const kept = prev.filter((r) => selected.includes(r.playerId));
-      const added = selected.filter((id) => !kept.some((r) => r.playerId === id)).map((id) => ({ playerId: id, absolutePosition: null, score: null }));
-      return [...kept, ...added];
-    });
-    setTeams((prev) => {
-      const next: Record<string, number> = {};
-      selected.forEach((id, i) => { next[id] = prev[id] ?? (i % 2); });
-      return next;
-    });
-  }, [selected]);
+  // The finishing order and team assignments follow the selected players.
+  const order = useMemo(() => {
+    const kept = orderState.filter((r) => selected.includes(r.playerId));
+    const added = selected.filter((id) => !kept.some((r) => r.playerId === id)).map((id) => ({ playerId: id, absolutePosition: null, score: null }));
+    return [...kept, ...added];
+  }, [orderState, selected]);
+  const teams = useMemo(() => {
+    const next: Record<string, number> = {};
+    selected.forEach((id, i) => { next[id] = teamState[id] ?? (i % 2); });
+    return next;
+  }, [teamState, selected]);
 
   const togglePlayer = (id: string) => {
     setError(null);
@@ -139,7 +130,7 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
 
   const reset = (keepPlayers: boolean) => {
     setScores({}); setTimes({}); setWinner(null); setTeamScores({}); setTeamWinner(null); setNotes(""); setChildren([]);
-    setOrder((o) => o.map((r) => ({ ...r, absolutePosition: null, score: null })));
+    setOrder(order.map((r) => ({ ...r, absolutePosition: null, score: null })));
     if (!keepPlayers) setSelected([]);
     setKey(crypto.randomUUID());
     setDone(null);
@@ -368,7 +359,7 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
         {showMore && (
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1.5 text-[13px] text-fg-2">Played at
-              <input type="datetime-local" value={playedAt} max={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} onChange={(e) => setPlayedAt(e.target.value)}
+              <input type="datetime-local" value={playedAt} max={maxPlayedAt} onChange={(e) => setPlayedAt(e.target.value)}
                 className="h-10 rounded-md border border-line bg-bg-2 px-3 text-sm text-fg" />
               <span className="text-xs text-fg-3">Leave empty for now. Earlier dates rebuild history automatically.</span>
             </label>

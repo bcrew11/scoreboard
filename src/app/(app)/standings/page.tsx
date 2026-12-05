@@ -1,3 +1,4 @@
+import { requestNow } from "@/lib/time";
 import { Filters } from "@/components/layout/filters";
 import { StandingsTable } from "@/components/stats/standings-table";
 import { PageHeader, Panel } from "@/components/ui/panel";
@@ -14,7 +15,7 @@ export default async function StandingsPage({ searchParams }: { searchParams: Se
   const { dataset: d } = await loadData();
   const pf = parseFilter(await searchParams, d);
   const snap = buildSnapshot(d, { ...pf.filter, gameId: null, categoryId: null });
-  const movement = rankMovement(d, Date.now() - 7 * 86_400_000, { ...pf.filter, gameId: null, categoryId: null });
+  const movement = rankMovement(d, requestNow() - 7 * 86_400_000, { ...pf.filter, gameId: null, categoryId: null });
   const cfg = d.championship!;
   const player = playerById(d);
   const leader = snap.standings.find((r) => r.rank === 1);

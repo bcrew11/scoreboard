@@ -5,8 +5,10 @@ import { supabaseEnv } from "./env";
 
 /** Request-scoped client acting as the signed-in user (RLS applies). */
 export async function createClient() {
-  const { url, anonKey } = supabaseEnv();
+  // Read cookies first: it marks the page as dynamic, so a missing configuration
+  // is reported at request time instead of failing the production build.
   const store = await cookies();
+  const { url, anonKey } = supabaseEnv();
   return createServerClient(url, anonKey, {
     cookies: {
       getAll: () => store.getAll(),

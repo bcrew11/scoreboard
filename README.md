@@ -107,6 +107,8 @@ Guests are read-only and disabled by default; enable them in **Administration â†
 
 ## Deploying to Vercel
 
+**Start with [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**: the step-by-step guide for deploying from GitHub (Vercel for the site, Supabase for the data, GitHub Actions for tests and database changes). The summary below is for reference.
+
 1. Push this repository to GitHub.
 2. In Vercel: **Add New â†’ Project**, import the repository. Framework preset: Next.js.
 3. Add the four environment variables (Production and Preview). Set `NEXT_PUBLIC_SITE_URL` to the Vercel URL or your domain.
