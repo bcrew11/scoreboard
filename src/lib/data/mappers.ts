@@ -12,7 +12,7 @@ import type { CategoryRef, GameRef, PlayerRef, RawResult, ResultStatus } from "@
 
 export interface PlayerRow { id: string; display_name: string; slug: string; avatar_path: string | null; joined_at: string; archived_at: string | null }
 export interface GameRow { id: string; slug: string; name: string; description: string | null; icon: string | null; display_order: number; include_in_overall: boolean; weight: number | string; archived_at: string | null }
-export interface CategoryRow { id: string; game_id: string; slug: string; name: string; description: string | null; display_order: number; current_version: number; archived_at: string | null }
+export interface CategoryRow { id: string; game_id: string; slug: string; name: string; description: string | null; display_order: number; current_version: number; archived_at: string | null; group_label?: string | null; group_order?: number }
 export interface RuleVersionRow { id: string; category_id: string; version: number; rules: unknown; effective_from: string }
 export interface ParticipantRow { player_id: string; team_index: number | null; placement: number | null; absolute_position: number | null; score: number | string | null; time_ms: number | string | null }
 export interface TeamRow { team_index: number; placement: number | null; score: number | string | null }
@@ -42,7 +42,16 @@ export const mapGame = (r: GameRow): GameRef => ({
 
 export const mapCategory = (r: CategoryRow): CategoryRef => ({
   id: r.id, gameId: r.game_id, slug: r.slug, name: r.name, displayOrder: r.display_order, archived: r.archived_at != null,
+  groupLabel: r.group_label ?? null, groupOrder: r.group_order ?? 0,
 });
+
+/** The Trackmania campaign running at a given time (mirrors ensure_trackmania_campaigns in SQL). */
+export function currentCampaignLabel(now = new Date()): string | null {
+  const y = now.getUTCFullYear();
+  if (y < 2026 || (y === 2026 && now < new Date(Date.UTC(2026, 0, 27)))) return null;
+  const q = y === 2026 && now < new Date(Date.UTC(2026, 3, 1)) ? 0 : Math.floor(now.getUTCMonth() / 3);
+  return `${["Winter", "Spring", "Summer", "Fall"][q]} ${y}`;
+}
 
 export const mapSeason = (r: SeasonRow): SeasonRef => ({
   id: r.id, name: r.name, startsAt: r.starts_at, endsAt: r.ends_at, status: r.status, eligibleGameIds: r.eligible_game_ids, championPlayerId: r.champion_player_id,

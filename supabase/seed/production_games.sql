@@ -84,3 +84,6 @@ begin
     '{"format":"outcome_only","minParticipants":2,"maxParticipants":2,"allowDraws":true,"ratingScope":"category",
       "kFactor":32,"provisionalContests":5,"minContestsForRanking":3}');
 end $$;
+
+-- Trackmania official campaign tracks (Winter 2026 onward, up to the current campaign). No results.
+select public.ensure_trackmania_campaigns();

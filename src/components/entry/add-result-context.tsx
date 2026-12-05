@@ -4,7 +4,7 @@ import type { CategoryRules } from "@/lib/domain/rules";
 import { Sheet } from "../ui/sheet";
 import { AddResultForm } from "./add-result-form";
 
-export interface EntryCategory { id: string; gameId: string; name: string; rules: CategoryRules }
+export interface EntryCategory { id: string; gameId: string; name: string; rules: CategoryRules; group: string | null; groupOrder: number }
 export interface EntryGame { id: string; name: string; categories: EntryCategory[] }
 export interface EntryPlayer { id: string; name: string; avatarUrl: string | null }
 export interface LinkableResult { id: string; gameId: string; categoryId: string; playerIds: string[]; label: string }

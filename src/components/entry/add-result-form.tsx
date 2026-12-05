@@ -41,6 +41,7 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
   const [showMore, setShowMore] = useState(false);
   const [children, setChildren] = useState<string[]>([]);
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
+  const [group, setGroup] = useState<string | null>(null);
   const [key, setKey] = useState(() => crypto.randomUUID());
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ id: string; status: string } | null>(null);
@@ -230,7 +231,7 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
             {orderedGames.length === 0 ? <p className="text-sm text-fg-2">No games yet. An administrator can add games in Administration.</p> : (
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {orderedGames.map((g) => (
-                  <button key={g.id} type="button" onClick={() => { setGameId(g.id); if (g.categories.length === 1) chooseCategory(g.categories[0]!); }}
+                  <button key={g.id} type="button" onClick={() => { setGameId(g.id); setGroup(null); if (g.categories.length === 1) chooseCategory(g.categories[0]!); }}
                     disabled={g.categories.length === 0}
                     className="flex h-14 items-center rounded-md border border-line bg-bg-2 px-3 text-left text-sm hover:bg-hover disabled:opacity-40">
                     {g.name}
@@ -240,20 +241,51 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
             )}
           </Section>
         ) : (
-          <Section label={game.name} back={() => setGameId(null)}>
-            <div className="flex flex-col gap-1.5">
-              {game.categories.map((c) => (
-                <div key={c.id} className="flex items-center gap-1">
-                  <button type="button" onClick={() => chooseCategory(c)} className="flex h-12 flex-1 items-center justify-between rounded-md border border-line bg-bg-2 px-3 text-left text-sm hover:bg-hover">
-                    <span>{c.name}</span><span className="text-xs text-fg-3">{FORMAT_LABELS[c.rules.format]}</span>
-                  </button>
-                  <button type="button" aria-label={favs.includes(c.id) ? `Remove ${c.name} from favorites` : `Add ${c.name} to favorites`} aria-pressed={favs.includes(c.id)}
-                    onClick={() => { local.toggleFavoriteCategory(c.id); setFavs(local.favoriteCategories()); }} className="p-3 text-fg-3 hover:text-fg">
-                    <Star size={16} fill={favs.includes(c.id) ? "currentColor" : "none"} />
-                  </button>
+          <Section label={game.name} back={() => { setGameId(null); setGroup(null); }}>
+            {(() => {
+              const loose = game.categories.filter((c) => !c.group);
+              const groups = [...new Map(game.categories.filter((c) => c.group).sort((a, b) => b.groupOrder - a.groupOrder).map((c) => [c.group!, c.groupOrder])).keys()];
+              const active = group && groups.includes(group) ? group : groups[0] ?? null;
+              return (
+                <div className="flex flex-col gap-4">
+                  {loose.length > 0 && (
+                    <div className="flex flex-col gap-1.5">
+                      {loose.map((c) => (
+                        <div key={c.id} className="flex items-center gap-1">
+                          <button type="button" onClick={() => chooseCategory(c)} className="flex h-12 flex-1 items-center justify-between rounded-md border border-line bg-bg-2 px-3 text-left text-sm hover:bg-hover">
+                            <span>{c.name}</span><span className="text-xs text-fg-3">{FORMAT_LABELS[c.rules.format]}</span>
+                          </button>
+                          <button type="button" aria-label={favs.includes(c.id) ? `Remove ${c.name} from favorites` : `Add ${c.name} to favorites`} aria-pressed={favs.includes(c.id)}
+                            onClick={() => { local.toggleFavoriteCategory(c.id); setFavs(local.favoriteCategories()); }} className="p-3 text-fg-3 hover:text-fg">
+                            <Star size={16} fill={favs.includes(c.id) ? "currentColor" : "none"} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {active && (
+                    <div className="flex flex-col gap-2.5">
+                      <div className="scrollbar-none -mx-5 flex gap-2 overflow-x-auto px-5" role="group" aria-label="Campaign">
+                        {groups.map((g) => <Chip key={g} selected={g === active} onClick={() => setGroup(g)} className="shrink-0">{g}</Chip>)}
+                      </div>
+                      <div className="grid grid-cols-5 gap-1.5">
+                        {game.categories.filter((c) => c.group === active).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })).map((c) => {
+                          const best = data.recordBests[c.id];
+                          return (
+                            <button key={c.id} type="button" onClick={() => chooseCategory(c)} aria-label={c.name}
+                              className="flex aspect-square flex-col items-center justify-center rounded-md border border-line bg-bg-2 hover:bg-hover active:scale-[0.97]">
+                              <span className="num text-base font-semibold">{c.name.split(" - ").pop()}</span>
+                              <span className="num text-[10px] text-fg-3">{best != null ? formatTime(best) : "—"}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="text-xs text-fg-3">Each tile shows the current house record.</p>
+                    </div>
+                  )}
                 </div>
-              ))}
-            </div>
+              );
+            })()}
           </Section>
         )}
       </div>

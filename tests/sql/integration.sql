@@ -308,3 +308,10 @@ select pg_temp.expect_error(format($$select public.submit_result(%L, now(), json
   :'tmcat', (select id from ids where name = 'alex')), 'new record');
 select pg_temp.check((select count(*) = 2 and count(proof_path) = 1 from results where category_id = :'tmcat'::uuid), 'record stored with its photo');
 reset role;
+
+-- ---------------------------------------------------------------- Trackmania campaign tracks
+select pg_temp.check((select count(*) >= 100 from categories c join games g on g.id = c.game_id where g.slug = 'trackmania' and c.group_label like '% 2026'), 'campaign tracks created');
+select pg_temp.check((select count(*) = 25 from categories where group_label = 'Fall 2026'), '25 tracks per campaign');
+select pg_temp.check((select name = 'Fall 2026 - 07' from categories where slug = 'fall-2026-07'), 'track naming');
+select pg_temp.check(public.ensure_trackmania_campaigns() = 0, 'idempotent');
+select pg_temp.check((select count(*) = 0 from results r join categories c on c.id = r.category_id where c.group_label is not null), 'no preset results');

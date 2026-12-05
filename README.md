@@ -153,6 +153,8 @@ Unavailable values show "—", never 0. Percentages and averages are shown only 
 
 **Mario Kart VS.** The VS category covers any number of races scored by total points. Enter each player's total; the finishing order is worked out from the totals, and only the totals count (ties share a place). It is rated in the same Mario Kart pool as races.
 
+**Trackmania campaigns.** Every official seasonal campaign from Winter 2026 onward is listed automatically, 25 tracks each ("Fall 2026 - 07"), grouped by campaign with the newest first. When a new campaign starts, its tracks appear on the next visit. No times are pre-filled. To record a time: Add result → Trackmania → pick the campaign → tap the track (each tile shows the current record) → enter the time → attach the photo if it is a new record.
+
 **Record photos.** Categories can require a photo for new records (on by default for Trackmania tracks). When a time or score sets or ties the house record, the entry form asks for a photo, which is downscaled on the device and stored privately; the database refuses a record without one. The photo appears on the result and is linked from the Records page, so anyone can check it, and an administrator can void a record that doesn't hold up.
 
 **Mario Kart double counting.** A Grand Prix and its individual races are different categories. When entering a Grand Prix you can link the races it contained; a Grand Prix with linked races is not rated again, while its own records (Grand Prix wins) still count. CPU players are never participants: you record each house player's in-game position, and relative placement among house players is derived from it.
