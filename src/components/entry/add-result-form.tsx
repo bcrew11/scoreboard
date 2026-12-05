@@ -162,8 +162,8 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
     if (!category || raceError !== -1) return;
     setError(null);
     const n = races.length;
-    const base = playedAt ? new Date(playedAt).getTime() : Date.now() - (n - 1) * 1000;
     start(async () => {
+      const base = playedAt ? new Date(playedAt).getTime() : new Date().getTime() - (n - 1) * 1000;
       const ids: string[] = [];
       let status = "official";
       for (let i = 0; i < n; i++) {
