@@ -58,7 +58,7 @@ Without Supabase variables the app shows a setup page instead of pretending to b
 1. Create a project at [supabase.com](https://supabase.com). Choose a strong database password.
 2. **Authentication → Sign In / Providers → Email**: keep Email enabled. **Turn off "Allow new users to sign up"** (accounts are created by invitation only).
 3. **Authentication → URL Configuration**: set Site URL to your deployed URL (or `http://localhost:3000`) and add `<site>/auth/confirm` and `<site>/auth/set-password` to Redirect URLs.
-4. **Authentication → Email Templates**: in *Invite user*, *Magic Link* and *Reset Password*, replace the link with the server-side confirmation route:
+4. **Optional — Authentication → Email Templates**: the default templates work unchanged. To verify links on the server instead, replace the link in *Invite user*, *Magic Link* and *Reset Password* with:
    ```
    {{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite      (Invite user)
    {{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=magiclink   (Magic Link)

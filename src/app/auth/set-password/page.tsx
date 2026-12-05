@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/fields";
@@ -12,6 +12,20 @@ export default function SetPasswordPage() {
   const [b, setB] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+
+  // Supabase's default invitation email lands here with the session in the URL
+  // fragment (#access_token=…&refresh_token=…). Store it, then clear the URL.
+  useEffect(() => {
+    const hash = new URLSearchParams(window.location.hash.slice(1));
+    const access_token = hash.get("access_token"), refresh_token = hash.get("refresh_token");
+    const failure = hash.get("error_description");
+    if (failure) { setError(failure.replace(/\+/g, " ")); return; }
+    if (!access_token || !refresh_token) return;
+    getBrowserClient().auth.setSession({ access_token, refresh_token }).then(({ error }) => {
+      if (error) setError("This invitation link has expired. Ask an administrator to send a new one.");
+      window.history.replaceState(null, "", window.location.pathname);
+    });
+  }, []);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (a.length < 10) return setError("Use at least 10 characters.");
