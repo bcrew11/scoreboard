@@ -1,3 +1,4 @@
+import { requestNow } from "@/lib/time";
 import { notFound } from "next/navigation";
 import { Filters } from "@/components/layout/filters";
 import { formatBadge, SoloLeaderboard, VersusLeaderboard } from "@/components/stats/category-boards";
@@ -131,7 +132,7 @@ function RecordList({ records, snap, d, tz }: { records: ReturnType<typeof build
             <span className="num font-semibold text-accent">{recordValue(r, r.current.value, d)}</span>
           </div>
           <div className="mt-0.5 text-xs text-fg-3">
-            {r.current.holders.map((h) => player(h.playerId)?.displayName).join(", ")}{r.current.holders.length > 1 && " (tied)"} · {formatDate(r.current.establishedAt, tz)} · held {formatDuration(Date.now() - r.current.establishedAt)}
+            {r.current.holders.map((h) => player(h.playerId)?.displayName).join(", ")}{r.current.holders.length > 1 && " (tied)"} · {formatDate(r.current.establishedAt, tz)} · held {formatDuration(requestNow() - r.current.establishedAt)}
           </div>
         </li>
       ))}

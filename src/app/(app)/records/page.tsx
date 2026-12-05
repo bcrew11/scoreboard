@@ -1,3 +1,4 @@
+import { requestNow } from "@/lib/time";
 import { Filters } from "@/components/layout/filters";
 import { Badge } from "@/components/ui/bits";
 import { EmptyState } from "@/components/ui/empty";
@@ -42,7 +43,7 @@ export default async function RecordsPage({ searchParams }: { searchParams: Sear
                           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-fg-3">
                             <span className="text-fg-2">{holders(r)}</span>
                             {r.current.holders.length > 1 && <Badge tone="muted">Tied</Badge>}
-                            <span>· set {formatDate(r.current.establishedAt, tz)} · held {formatDuration(Date.now() - r.current.establishedAt)}</span>
+                            <span>· set {formatDate(r.current.establishedAt, tz)} · held {formatDuration(requestNow() - r.current.establishedAt)}</span>
                             {r.history.length > 1 && <span>· {r.history.length - 1} previous</span>}
                           </div>
                         </div>

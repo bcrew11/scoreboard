@@ -48,7 +48,7 @@ export function parseFilter(sp: Record<string, string | string[] | undefined>, d
   return { filter: f, label, allTime, range, game, category, player, season, key: JSON.stringify({ ...f, playerId: null }) };
 }
 
-export function recordTitle(r: HouseRecord, names: { game: (id: string) => string; category: (id: string) => string; pool: (p: string) => string }): string {
+export function recordTitle(r: HouseRecord, _names?: unknown): string {
   switch (r.type) {
     case "category_best": return r.better === "lower" ? (r.valueKind === "time" ? "Fastest time" : "Lowest score") : "Highest score";
     case "largest_margin": return "Largest victory margin";

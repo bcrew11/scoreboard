@@ -1,3 +1,4 @@
+import { requestNow } from "@/lib/time";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ResultActions } from "@/components/stats/result-actions";
@@ -83,7 +84,7 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
           </Panel>
           <Panel title="Actions">
             <ResultActions id={id} status={r.status} isAdmin={viewer.isAdmin} isMember={viewer.isMember}
-              canUndo={row.submitted_by === viewer.userId && Date.now() - Date.parse(r.submittedAt) < 10 * 60_000}
+              canUndo={row.submitted_by === viewer.userId && requestNow() - Date.parse(r.submittedAt) < 10 * 60_000}
               canConfirm={r.status === "pending" && viewer.settings.verificationMode === "opponent" && participant && row.submitted_by !== viewer.userId}
               canDispute={participant || viewer.isAdmin} />
             {viewer.isAdmin && <Link href={`/admin/results?edit=${id}`} className="mt-3 inline-block text-[13px] text-fg-2 hover:text-fg">Edit in Administration</Link>}

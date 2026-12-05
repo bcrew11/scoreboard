@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { WifiOff } from "lucide-react";
+import { useOnline } from "@/lib/hooks/use-online";
 import { getBrowserClient } from "@/lib/supabase/client";
 
 /**
@@ -13,6 +14,7 @@ export function RealtimeRefresher() {
   const router = useRouter();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [status, setStatus] = useState<"ok" | "offline" | "reconnecting">("ok");
+  const online = useOnline();
   const [loadedAt] = useState(() => new Date());
 
   useEffect(() => {
@@ -26,7 +28,7 @@ export function RealtimeRefresher() {
       .on("postgres_changes", { event: "*", schema: "public", table: "results" }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "tournaments" }, refresh)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "activity_events" }, refresh)
-      .subscribe((s) => {
+      .subscribe((s: string) => {
         if (s === "SUBSCRIBED") setStatus((prev) => { if (prev !== "ok") refresh(); return "ok"; });
         else if (s === "CHANNEL_ERROR" || s === "TIMED_OUT") setStatus("reconnecting");
       });
@@ -36,7 +38,6 @@ export function RealtimeRefresher() {
     window.addEventListener("offline", offline);
     window.addEventListener("online", online);
     document.addEventListener("visibilitychange", visible);
-    if (!navigator.onLine) setStatus("offline");
     return () => {
       supabase.removeChannel(channel);
       window.removeEventListener("offline", offline);
@@ -45,11 +46,12 @@ export function RealtimeRefresher() {
     };
   }, [router]);
 
-  if (status === "ok") return null;
+  const shown = !online ? "offline" : status === "offline" ? "reconnecting" : status;
+  if (shown === "ok") return null;
   return (
     <div role="status" className="fixed left-1/2 top-[calc(env(safe-area-inset-top)+8px)] z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-xs text-fg-2 shadow-[var(--shadow)]">
       <WifiOff size={13} />
-      {status === "offline"
+      {shown === "offline"
         ? `Offline · showing data from ${loadedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
         : "Reconnecting to live updates…"}
     </div>

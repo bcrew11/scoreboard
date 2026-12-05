@@ -1,3 +1,4 @@
+import { requestNow } from "@/lib/time";
 import Link from "next/link";
 import { ProgressionChart } from "@/components/charts/charts";
 import { Filters } from "@/components/layout/filters";
@@ -30,7 +31,7 @@ export default async function Overview({ searchParams }: { searchParams: SearchP
   const contests = pf.player ? filterContests(snap.contests, { playerId: pf.player.id }) : snap.contests;
   const season = currentSeason(d.seasons);
   const seasonSnap = season ? buildSnapshot(d, { ...pf.filter, from: null, to: null, seasonId: season.id }) : null;
-  const movement = rankMovement(d, Date.now() - 7 * 86_400_000, pf.filter);
+  const movement = rankMovement(d, requestNow() - 7 * 86_400_000, pf.filter);
   const activePlayers = d.players.filter((p) => !p.archived);
 
   if (d.results.filter((r) => r.status === "official").length === 0) {

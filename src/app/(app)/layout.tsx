@@ -1,3 +1,4 @@
+import { requestNow } from "@/lib/time";
 import { AddResultProvider, type EntryData } from "@/components/entry/add-result-context";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { RealtimeRefresher } from "@/components/layout/realtime";
@@ -15,7 +16,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     const { dataset, raw } = await loadData();
     const names = buildNames(dataset);
     const activeGames = dataset.games.filter((g) => !g.archived);
-    const since = Date.now() - 12 * 3600_000;
+    const since = requestNow() - 12 * 3600_000;
     entry = {
       verificationMode: viewer.settings.verificationMode,
       myPlayerId: viewer.playerId,
