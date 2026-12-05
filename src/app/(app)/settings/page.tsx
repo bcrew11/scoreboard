@@ -2,12 +2,12 @@ import { AppearanceForm } from "@/components/settings/appearance-form";
 import { ProfileForm } from "@/components/settings/profile-form";
 import { PageHeader, Panel } from "@/components/ui/panel";
 import { loadData } from "@/lib/data/load";
-import { requireViewer } from "@/lib/data/viewer";
+import { requireSignedIn } from "@/lib/data/viewer";
 
 export const metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
-  const viewer = await requireViewer();
+  const viewer = await requireSignedIn();
   const { dataset: d } = await loadData();
   const me = d.players.find((p) => p.id === viewer.playerId);
   return (

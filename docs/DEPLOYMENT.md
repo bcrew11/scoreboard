@@ -12,7 +12,7 @@ The free tiers of Vercel (Hobby) and Supabase cover a house of five to ten peopl
 
 1. Sign in at [supabase.com](https://supabase.com) with your GitHub account → **New project**. Name it `scoreboard`, choose a strong database password (save it in a password manager), and pick the region nearest you.
 2. **Authentication → Sign In / Providers**: keep Email on. Turn **off** "Allow new users to sign up".
-3. **Authentication → Email Templates**: change the link in these three templates (keep the rest of the text):
+3. **Optional — Authentication → Email Templates**: the default templates work as they are. If you prefer links verified on the server, change the link in these templates (keep the rest of the text):
    - Invite user: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite`
    - Magic Link: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=magiclink`
    - Reset Password: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery`

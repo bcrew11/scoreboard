@@ -7,7 +7,7 @@ import {
   type CategoryRow, type GameRow, type MatchRow, type PlayerRow, type ResultRow, type RuleVersionRow,
   type SeasonRow, type TournamentParticipantRow, type TournamentRow,
 } from "./mappers";
-import { getViewer } from "./viewer";
+import { getAccess } from "./viewer";
 
 const PAGE = 1000;
 
@@ -55,7 +55,7 @@ export interface LoadedData {
  */
 export const loadData = cache(async (): Promise<LoadedData> => {
   const supabase = await createClient();
-  const viewer = await getViewer();
+  const viewer = await getAccess();
   const [players, games, categories, versions, seasons, tournaments, matches, tps, events, results] = await Promise.all([
     supabase.from("players").select("*").order("display_name"),
     supabase.from("games").select("*").order("display_order"),

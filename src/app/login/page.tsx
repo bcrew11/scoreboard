@@ -13,6 +13,6 @@ const NOTICES: Record<string, string> = {
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
   const sp = await searchParams;
   const viewer = await getViewer();
-  if (viewer?.canView && !sp.error) redirect(sp.next ?? "/");
+  if (viewer && !sp.error) redirect(sp.next ?? "/");
   return <AuthShell title="Sign in"><LoginForm next={sp.next} notice={sp.error ? NOTICES[sp.error] ?? null : null} /></AuthShell>;
 }

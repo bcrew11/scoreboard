@@ -1,4 +1,5 @@
 import { requestNow } from "@/lib/time";
+import Link from "next/link";
 import { AddResultProvider, type EntryData } from "@/components/entry/add-result-context";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { RealtimeRefresher } from "@/components/layout/realtime";
@@ -47,8 +48,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <AddResultProvider data={entry}>
       <div className="flex min-h-dvh">
-        <Sidebar isAdmin={viewer.isAdmin} isMember={viewer.isMember} />
+        <Sidebar isAdmin={viewer.isAdmin} isMember={viewer.isMember} signedIn={viewer.signedIn} />
         <main className="safe-top min-w-0 flex-1 pb-[calc(env(safe-area-inset-bottom)+88px)] md:pb-10">
+          {!viewer.signedIn && (
+            <div className="flex items-center justify-between gap-3 border-b border-line bg-bg-2 px-4 py-2 text-[13px] text-fg-2 md:px-8">
+              <span>Viewing as a visitor. Sign in to record results.</span>
+              <Link href="/login" className="shrink-0 font-medium text-fg hover:text-accent">Sign in</Link>
+            </div>
+          )}
           <div className="mx-auto w-full max-w-[1440px] px-4 pt-5 md:px-8 md:pt-8">{children}</div>
         </main>
       </div>
