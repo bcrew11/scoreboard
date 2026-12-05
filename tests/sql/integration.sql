@@ -235,3 +235,9 @@ select pg_temp.check((select status = 'complete' and champion_player_id is not n
 select pg_temp.expect_error(format($$select public.submit_result(%L, now(), jsonb_build_array(
   jsonb_build_object('playerId', %L, 'score', 5, 'placement', 1), jsonb_build_object('playerId', %L, 'score', 2, 'placement', 2)), null, null, gen_random_uuid(), null, %L)$$,
   (select id from ids where name = 'stb'), (select id from ids where name = 'alex'), (select id from ids where name = 'blake'), (select id from tournament_matches where tournament_id = :'tid'::uuid)), 'not active');
+
+-- ---------------------------------------------------------------- function privileges (hardening)
+select pg_temp.check(not has_function_privilege('anon', 'public.submit_result(uuid, timestamptz, jsonb, jsonb, text, uuid, uuid, uuid, uuid[])', 'execute'), 'anon cannot call submit_result');
+select pg_temp.check(not has_function_privilege('authenticated', 'public.result_snapshot(uuid)', 'execute'), 'internal helpers are not exposed');
+select pg_temp.check(not has_function_privilege('authenticated', 'public.bootstrap_admin(text, text)', 'execute'), 'bootstrap is not exposed');
+select pg_temp.check(has_function_privilege('authenticated', 'public.is_admin()', 'execute'), 'policy helpers remain callable');
