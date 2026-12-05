@@ -103,7 +103,7 @@ No credentials are hard-coded. To create the first administrator:
 
 A user who signs up without an invitation (only possible if you re-enable sign-ups) receives an inactive guest profile with no access. Nobody can change their own role; role changes are written to the audit log.
 
-Guests are read-only and disabled by default; enable them in **Administration → Settings**.
+Viewing is public: anyone with the link can see standings, records and statistics without signing in. Signing in is required only to record results or change anything. Turn public viewing off in **Administration → Settings** to require sign-in for viewing too. Sign-ins persist across visits (sessions refresh automatically).
 
 ## Deploying to Vercel
 

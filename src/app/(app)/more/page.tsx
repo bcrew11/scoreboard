@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, LogIn, Monitor } from "lucide-react";
 import { NAV, NAV_FOOTER } from "@/components/layout/nav";
 import { PageHeader } from "@/components/ui/panel";
 import { requireViewer } from "@/lib/data/viewer";
@@ -8,8 +8,11 @@ export const metadata = { title: "More" };
 
 export default async function MorePage() {
   const viewer = await requireViewer();
-  const items = [...NAV.filter((n) => !["/", "/games", "/records", "/players"].includes(n.href)), ...NAV_FOOTER.filter((n) => n.href !== "/admin" || viewer.isAdmin),
-    { href: "/display", label: "Display mode", icon: NAV[0]!.icon }];
+  const account = viewer.signedIn
+    ? NAV_FOOTER.filter((n) => n.href !== "/admin" || viewer.isAdmin)
+    : [{ href: "/login", label: "Sign in", icon: LogIn }];
+  const items = [...NAV.filter((n) => !["/", "/games", "/records", "/players"].includes(n.href)), ...account,
+    { href: "/display", label: "Display mode", icon: Monitor }];
   return (
     <>
       <PageHeader title="More" />

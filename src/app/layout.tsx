@@ -3,7 +3,7 @@ import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import type { CSSProperties } from "react";
 import { Providers } from "@/components/layout/providers";
-import { getViewer } from "@/lib/data/viewer";
+import { getAccess } from "@/lib/data/viewer";
 import { DEFAULT_APPEARANCE, themeVars } from "@/lib/theme/presets";
 import { THEME_SCRIPT } from "@/lib/theme/script";
 import "./globals.css";
@@ -27,7 +27,7 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const viewer = await getViewer().catch(() => null);
+  const viewer = await getAccess().catch(() => null);
   const prefs = viewer?.appearance ?? DEFAULT_APPEARANCE;
   const d = themeVars(prefs, "dark");
   const l = themeVars(prefs, "light");

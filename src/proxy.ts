@@ -1,11 +1,13 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/admin/login", "/auth", "/setup", "/manifest.webmanifest", "/sw.js", "/offline"];
+/** Paths that need a signed-in user. Everything else can be viewed by anyone with the link. */
+const SIGNED_IN_PATHS = ["/admin", "/settings"];
 
 /**
- * Refreshes the Supabase session cookie on every request (so installed iPhone
- * apps stay signed in) and sends signed-out visitors to the login page.
+ * Refreshes the Supabase session cookie on every request (so sign-ins persist,
+ * including in installed iPhone apps) and sends signed-out visitors to the login
+ * page for administration and personal settings. Viewing is public; changes need sign-in.
  * Authorization itself is enforced on the server and by row-level security.
  */
 export async function proxy(request: NextRequest) {
@@ -27,7 +29,8 @@ export async function proxy(request: NextRequest) {
     },
   });
   const { data } = await supabase.auth.getUser();
-  if (!data.user && !PUBLIC_PATHS.some((p) => path === p || path.startsWith(p + "/"))) {
+  const needsSignIn = path !== "/admin/login" && SIGNED_IN_PATHS.some((p) => path === p || path.startsWith(p + "/"));
+  if (!data.user && needsSignIn) {
     const login = new URL(path.startsWith("/admin") ? "/admin/login" : "/login", request.url);
     if (path !== "/") login.searchParams.set("next", path + request.nextUrl.search);
     return NextResponse.redirect(login);

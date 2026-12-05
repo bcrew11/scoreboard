@@ -40,12 +40,15 @@ select pg_temp.check((select accepted_at is not null from invitations where emai
 
 -- ---------------------------------------------------------------- permissions
 set role anon;
-select pg_temp.expect_error('select count(*) from public.games', 'permission denied');
+select pg_temp.check((select count(*) = 5 from public.games), 'visitors can view games (public viewing)');
+select pg_temp.expect_error('select count(*) from public.profiles', 'permission denied');
+select pg_temp.expect_error('select count(*) from public.audit_log', 'permission denied');
+select pg_temp.expect_error($$insert into public.games (slug, name) values ('x', 'X')$$, 'permission denied');
 reset role;
 
 set role authenticated;
 select pg_temp.act_as('stranger@house.test');
-select pg_temp.check((select count(*) = 0 from games), 'uninvited user cannot read games');
+select pg_temp.check((select count(*) = 5 from games), 'signed-in non-member can view when public viewing is on');
 select pg_temp.expect_error($$select public.submit_result((select id from categories limit 1), now(), '[]', null, null, gen_random_uuid())$$, 'Not permitted');
 
 select pg_temp.act_as('alex@house.test');
@@ -174,7 +177,10 @@ reset role;
 update profiles set is_active = true where email = 'stranger@house.test';
 set role authenticated;
 select pg_temp.act_as('stranger@house.test');
-select pg_temp.check((select count(*) = 0 from results), 'guest sees nothing while guest access is off');
+select pg_temp.act_as('admin@house.test');
+update app_settings set guest_access = false;
+select pg_temp.act_as('stranger@house.test');
+select pg_temp.check((select count(*) = 0 from results), 'nothing visible when public viewing is off');
 select pg_temp.act_as('admin@house.test');
 update app_settings set guest_access = true;
 select pg_temp.act_as('stranger@house.test');
@@ -241,3 +247,11 @@ select pg_temp.check(not has_function_privilege('anon', 'public.submit_result(uu
 select pg_temp.check(not has_function_privilege('authenticated', 'public.result_snapshot(uuid)', 'execute'), 'internal helpers are not exposed');
 select pg_temp.check(not has_function_privilege('authenticated', 'public.bootstrap_admin(text, text)', 'execute'), 'bootstrap is not exposed');
 select pg_temp.check(has_function_privilege('authenticated', 'public.is_admin()', 'execute'), 'policy helpers remain callable');
+
+-- Visitors see only official results and cannot call the API.
+reset role;
+set role anon;
+select pg_temp.act_as('');
+select pg_temp.check((select bool_and(status = 'official') from results), 'visitors see official results only');
+select pg_temp.expect_error($$select public.submit_result(gen_random_uuid(), now(), '[]', null, null, gen_random_uuid())$$, 'permission denied');
+reset role;

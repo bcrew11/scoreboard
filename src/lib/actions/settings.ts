@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireMember, requireViewer } from "@/lib/data/viewer";
+import { requireMember, requireSignedIn } from "@/lib/data/viewer";
 import { createClient } from "@/lib/supabase/server";
 import { ACCENTS, TEAMS } from "@/lib/theme/presets";
 import type { ActionResult } from "./results";
@@ -19,7 +19,7 @@ const schema = z.object({
 
 /** Saves appearance to the signed-in user's own row only (RLS enforces it too). */
 export async function saveAppearance(input: z.infer<typeof schema>): Promise<ActionResult> {
-  const viewer = await requireViewer();
+  const viewer = await requireSignedIn();
   const v = schema.safeParse(input);
   if (!v.success) return { ok: false, error: v.error.issues[0]?.message ?? "Invalid appearance." };
   if (v.data.accent === "custom" && !v.data.customAccent) return { ok: false, error: "Enter a valid HEX color, e.g. #8CB8F8." };

@@ -19,7 +19,7 @@ export default async function AdminSettings({ searchParams }: { searchParams: Se
       <form action={saveSettings} className="grid gap-4 xl:grid-cols-2">
         <Panel title="Access and verification">
           <div className="flex flex-col gap-4">
-            <Checkbox name="guest" defaultChecked={s.guestAccess} label="Allow guest accounts to view standings and statistics (read-only)" />
+            <Checkbox name="guest" defaultChecked={s.guestAccess} label="Anyone with the link can view (read-only). Signing in is needed only to make changes." />
             <label className="flex flex-col gap-1.5 text-[13px] text-fg-2">Result verification
               <Select name="verification" defaultValue={s.verificationMode}>
                 <option value="none">Official immediately</option>

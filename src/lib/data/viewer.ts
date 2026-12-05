@@ -17,6 +17,9 @@ export interface AppSettings {
 }
 
 export interface Viewer {
+  /** False for visitors who are not signed in (public, read-only viewing). */
+  signedIn: boolean;
+  /** Empty string for visitors who are not signed in. */
   userId: string;
   email: string | null;
   role: Role;
@@ -38,20 +41,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   display: { rotate: true, intervalSeconds: 20 },
 };
 
-/** The signed-in user with role, linked player, settings and appearance. Cached per request. */
-export const getViewer = cache(async (): Promise<Viewer | null> => {
-  if (!isSupabaseConfigured()) return null;
-  const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return null;
-  const [{ data: profile }, { data: prefs }, { data: settings }] = await Promise.all([
-    supabase.from("profiles").select("role, is_active, player_id, email").eq("user_id", auth.user.id).maybeSingle(),
-    supabase.from("appearance_preferences").select("*").eq("user_id", auth.user.id).maybeSingle(),
-    supabase.from("app_settings").select("*").maybeSingle(),
-  ]);
-  const role = (profile?.role ?? "guest") as Role;
-  const active = Boolean(profile?.is_active);
-  const s: AppSettings = settings
+function mapSettings(settings: Record<string, any> | null): AppSettings { // eslint-disable-line @typescript-eslint/no-explicit-any
+  return settings
     ? {
         guestAccess: settings.guest_access,
         verificationMode: settings.verification_mode,
@@ -61,8 +52,35 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
         display: { ...DEFAULT_SETTINGS.display, ...settings.display },
       }
     : DEFAULT_SETTINGS;
+}
+
+/**
+ * Everyone who opens the site: the signed-in user with role, linked player,
+ * settings and appearance, or a read-only visitor. Cached per request.
+ */
+export const getAccess = cache(async (): Promise<Viewer | null> => {
+  if (!isSupabaseConfigured()) return null;
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) {
+    const { data: settings } = await supabase.from("app_settings").select("*").maybeSingle();
+    const s = mapSettings(settings);
+    return {
+      signedIn: false, userId: "", email: null, role: "guest", active: false, playerId: null,
+      isMember: false, isAdmin: false, canView: s.guestAccess, settings: s, appearance: DEFAULT_APPEARANCE,
+    };
+  }
+  const [{ data: profile }, { data: prefs }, { data: settings }] = await Promise.all([
+    supabase.from("profiles").select("role, is_active, player_id, email").eq("user_id", auth.user.id).maybeSingle(),
+    supabase.from("appearance_preferences").select("*").eq("user_id", auth.user.id).maybeSingle(),
+    supabase.from("app_settings").select("*").maybeSingle(),
+  ]);
+  const role = (profile?.role ?? "guest") as Role;
+  const active = Boolean(profile?.is_active);
+  const s = mapSettings(settings);
   const isMember = active && (role === "player" || role === "admin");
   return {
+    signedIn: true,
     userId: auth.user.id,
     email: auth.user.email ?? null,
     role,
@@ -85,15 +103,31 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   };
 });
 
+/** The signed-in user only (null for visitors). */
+export async function getViewer(): Promise<Viewer | null> {
+  const v = await getAccess();
+  return v?.signedIn ? v : null;
+}
+
+/** Anyone allowed to view: members, and visitors while public viewing is on. */
 export async function requireViewer(): Promise<Viewer> {
-  const v = await getViewer();
-  if (!v) redirect("/login");
-  if (!v.canView) redirect("/login?error=no-access");
+  const v = await getAccess();
+  if (!v) redirect("/setup");
+  if (!v.canView) redirect(v.signedIn ? "/login?error=no-access" : "/login");
   return v;
 }
 
+/** A signed-in user of any role (for personal settings). */
+export async function requireSignedIn(): Promise<Viewer> {
+  const v = await getViewer();
+  if (!v) redirect("/login");
+  return v;
+}
+
+/** A player or administrator: required for every change. */
 export async function requireMember(): Promise<Viewer> {
-  const v = await requireViewer();
+  const v = await getViewer();
+  if (!v) redirect("/login");
   if (!v.isMember) redirect("/?error=read-only");
   return v;
 }

@@ -1,6 +1,6 @@
 "use client";
 import { motion } from "motion/react";
-import { PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
+import { LogIn, PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
@@ -15,7 +15,7 @@ const listeners = new Set<() => void>();
 const subscribeSidebar = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 const readSidebar = () => { try { return localStorage.getItem("sb-sidebar") === "1"; } catch { return false; } };
 
-export function Sidebar({ isAdmin, isMember }: { isAdmin: boolean; isMember: boolean }) {
+export function Sidebar({ isAdmin, isMember, signedIn }: { isAdmin: boolean; isMember: boolean; signedIn: boolean }) {
   const pathname = usePathname();
   const collapsed = useSyncExternalStore(subscribeSidebar, readSidebar, () => false);
   const { open } = useAddResult();
@@ -52,7 +52,9 @@ export function Sidebar({ isAdmin, isMember }: { isAdmin: boolean; isMember: boo
       )}
       <nav aria-label="Main" className={cn("flex flex-1 flex-col gap-0.5 overflow-y-auto", collapsed ? "px-2" : "px-3")}>{NAV.map(item)}</nav>
       <nav aria-label="Account" className={cn("flex flex-col gap-0.5 border-t border-line py-3", collapsed ? "px-2" : "px-3")}>
-        {NAV_FOOTER.filter((n) => n.href !== "/admin" || isAdmin).map(item)}
+        {signedIn
+          ? NAV_FOOTER.filter((n) => n.href !== "/admin" || isAdmin).map(item)
+          : item({ href: "/login", label: "Sign in", icon: LogIn })}
         {collapsed && (
           <button type="button" onClick={toggle} aria-label="Expand sidebar" className="flex h-8 items-center justify-center rounded-md text-fg-3 hover:text-fg"><PanelLeftOpen size={16} /></button>
         )}
