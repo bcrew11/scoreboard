@@ -19,7 +19,7 @@ async function allResults(supabase: Awaited<ReturnType<typeof createClient>>): P
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase
       .from("results")
-      .select("id, category_id, rule_version_id, played_at, submitted_at, submitted_by, status, notes, parent_result_id, tournament_match_id, revision, result_participants(player_id, team_index, placement, absolute_position, score, time_ms), result_teams(team_index, placement, score)")
+      .select("id, category_id, rule_version_id, played_at, submitted_at, submitted_by, status, notes, proof_path, parent_result_id, tournament_match_id, revision, result_participants(player_id, team_index, placement, absolute_position, score, time_ms), result_teams(team_index, placement, score)")
       .order("played_at", { ascending: true })
       .order("id", { ascending: true })
       .range(from, from + PAGE - 1);

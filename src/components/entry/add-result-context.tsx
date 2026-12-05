@@ -10,6 +10,9 @@ export interface EntryPlayer { id: string; name: string; avatarUrl: string | nul
 export interface LinkableResult { id: string; gameId: string; categoryId: string; playerIds: string[]; label: string }
 
 export interface EntryData {
+  userId: string;
+  /** Current house best per category, for categories that require a photo of new records. */
+  recordBests: Record<string, number | null>;
   games: EntryGame[];
   players: EntryPlayer[];
   myPlayerId: string | null;

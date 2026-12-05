@@ -243,7 +243,7 @@ select pg_temp.expect_error(format($$select public.submit_result(%L, now(), json
   (select id from ids where name = 'stb'), (select id from ids where name = 'alex'), (select id from ids where name = 'blake'), (select id from tournament_matches where tournament_id = :'tid'::uuid)), 'not active');
 
 -- ---------------------------------------------------------------- function privileges (hardening)
-select pg_temp.check(not has_function_privilege('anon', 'public.submit_result(uuid, timestamptz, jsonb, jsonb, text, uuid, uuid, uuid, uuid[])', 'execute'), 'anon cannot call submit_result');
+select pg_temp.check(not has_function_privilege('anon', 'public.submit_result(uuid, timestamptz, jsonb, jsonb, text, uuid, uuid, uuid, uuid[], text)', 'execute'), 'anon cannot call submit_result');
 select pg_temp.check(not has_function_privilege('authenticated', 'public.result_snapshot(uuid)', 'execute'), 'internal helpers are not exposed');
 select pg_temp.check(not has_function_privilege('authenticated', 'public.bootstrap_admin(text, text)', 'execute'), 'bootstrap is not exposed');
 select pg_temp.check(has_function_privilege('authenticated', 'public.is_admin()', 'execute'), 'policy helpers remain callable');
@@ -287,4 +287,24 @@ select pg_temp.act_as('admin@house.test');
 select public.create_my_player('Newbie');
 select pg_temp.check((select pl.slug = 'newbie-2' from profiles p join players pl on pl.id = p.player_id where p.email = 'admin@house.test'), 'unique slug');
 select pg_temp.expect_error($$select public.create_my_player('Again')$$, 'already have');
+reset role;
+
+-- ---------------------------------------------------------------- record photos
+set role authenticated;
+select pg_temp.act_as('admin@house.test');
+insert into games (slug, name) values ('tm-test', 'TM test');
+select public.create_category((select id from games where slug = 'tm-test'), 'a01', 'A01',
+  '{"format":"fastest_time","minParticipants":1,"maxParticipants":1,"decimals":3,"contributesToRatings":false,"requireRecordProof":true}') as tmcat \gset
+select pg_temp.act_as('alex@house.test');
+select pg_temp.expect_error(format($$select public.submit_result(%L, now(), jsonb_build_array(jsonb_build_object('playerId', %L, 'timeMs', 42000, 'placement', 1)), null, null, gen_random_uuid())$$,
+  :'tmcat', (select id from ids where name = 'alex')), 'new record');
+select pg_temp.expect_error(format($$select public.submit_result(%L, now(), jsonb_build_array(jsonb_build_object('playerId', %L, 'timeMs', 42000, 'placement', 1)), null, null, gen_random_uuid(), null, null, null, 'someone-else/x.jpg')$$,
+  :'tmcat', (select id from ids where name = 'alex')), 'new record');
+select public.submit_result(:'tmcat', now(), jsonb_build_array(jsonb_build_object('playerId', (select id from ids where name = 'alex'), 'timeMs', 42000, 'placement', 1)),
+  null, null, gen_random_uuid(), null, null, null, auth.uid()::text || '/proof.jpg');
+-- A slower time is not a record and needs no photo; a tie does.
+select public.submit_result(:'tmcat', now(), jsonb_build_array(jsonb_build_object('playerId', (select id from ids where name = 'alex'), 'timeMs', 43000, 'placement', 1)), null, null, gen_random_uuid());
+select pg_temp.expect_error(format($$select public.submit_result(%L, now(), jsonb_build_array(jsonb_build_object('playerId', %L, 'timeMs', 42000, 'placement', 1)), null, null, gen_random_uuid())$$,
+  :'tmcat', (select id from ids where name = 'alex')), 'new record');
+select pg_temp.check((select count(*) = 2 and count(proof_path) = 1 from results where category_id = :'tmcat'::uuid), 'record stored with its photo');
 reset role;

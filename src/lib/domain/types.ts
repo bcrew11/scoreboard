@@ -65,6 +65,8 @@ export interface RawResult {
   participants: RawParticipant[];
   teams: RawTeam[];
   notes?: string | null;
+  /** Storage path of the record photo, when one was attached. */
+  proofPath?: string | null;
 }
 
 export interface Side {

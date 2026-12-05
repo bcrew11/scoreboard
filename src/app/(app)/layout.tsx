@@ -18,7 +18,20 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     const names = buildNames(dataset);
     const activeGames = dataset.games.filter((g) => !g.archived);
     const since = requestNow() - 12 * 3600_000;
+    const recordBests: Record<string, number | null> = {};
+    for (const c of raw.categories) {
+      const v = raw.versions.find((x) => x.category_id === c.id && x.version === c.current_version);
+      const rules = v ? parseStoredRules(v.rules) : null;
+      if (!rules?.requireRecordProof) continue;
+      const values = dataset.results
+        .filter((r) => r.categoryId === c.id && r.status === "official")
+        .map((r) => (rules.format === "fastest_time" ? r.participants[0]?.timeMs : r.participants[0]?.score))
+        .filter((x): x is number => x != null);
+      recordBests[c.id] = values.length ? (rules.format === "highest_score" ? Math.max(...values) : Math.min(...values)) : null;
+    }
     entry = {
+      userId: viewer.userId,
+      recordBests,
       verificationMode: viewer.settings.verificationMode,
       myPlayerId: viewer.playerId,
       players: dataset.players.filter((p) => !p.archived).map((p) => ({ id: p.id, name: p.displayName, avatarUrl: p.avatarUrl ?? null })),

@@ -151,6 +151,10 @@ All statistics are computed by one tested domain layer (`src/lib/domain`) direct
 
 Unavailable values show "—", never 0. Percentages and averages are shown only with a non-zero denominator.
 
+**Mario Kart VS.** The VS category covers any number of races scored by total points. Enter each player's total; the finishing order is worked out from the totals, and only the totals count (ties share a place). It is rated in the same Mario Kart pool as races.
+
+**Record photos.** Categories can require a photo for new records (on by default for Trackmania tracks). When a time or score sets or ties the house record, the entry form asks for a photo, which is downscaled on the device and stored privately; the database refuses a record without one. The photo appears on the result and is linked from the Records page, so anyone can check it, and an administrator can void a record that doesn't hold up.
+
 **Mario Kart double counting.** A Grand Prix and its individual races are different categories. When entering a Grand Prix you can link the races it contained; a Grand Prix with linked races is not rated again, while its own records (Grand Prix wins) still count. CPU players are never participants: you record each house player's in-game position, and relative placement among house players is derived from it.
 
 ## Rating methodology

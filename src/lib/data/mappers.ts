@@ -18,7 +18,7 @@ export interface ParticipantRow { player_id: string; team_index: number | null; 
 export interface TeamRow { team_index: number; placement: number | null; score: number | string | null }
 export interface ResultRow {
   id: string; category_id: string; rule_version_id: string; played_at: string; submitted_at: string; submitted_by: string | null;
-  status: ResultStatus; notes: string | null; parent_result_id: string | null; tournament_match_id: string | null; revision: number;
+  status: ResultStatus; notes: string | null; proof_path?: string | null; parent_result_id: string | null; tournament_match_id: string | null; revision: number;
   result_participants: ParticipantRow[]; result_teams: TeamRow[];
 }
 export interface SeasonRow { id: string; name: string; starts_at: string; ends_at: string; status: "open" | "closed"; eligible_game_ids: string[] | null; champion_player_id: string | null }
@@ -84,6 +84,7 @@ export function mapResults(
       tournamentMatchId: r.tournament_match_id,
       countsForCareer: t ? t.counts_for_career : true,
       notes: r.notes,
+      proofPath: r.proof_path ?? null,
       participants: r.result_participants.map((p) => ({
         playerId: p.player_id, teamIndex: p.team_index, placement: p.placement, absolutePosition: p.absolute_position,
         score: num(p.score), timeMs: num(p.time_ms),

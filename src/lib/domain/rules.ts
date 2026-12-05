@@ -58,6 +58,13 @@ export const categoryRulesSchema = z
     decimals: z.number().int().min(0).max(3).default(0),
     /** Points awarded by relative placement (index 0 = 1st). Optional, multiplayer only. */
     placementPoints: z.array(z.number()).max(64).default([]),
+    /**
+     * How multiplayer finishing order is decided: the order entered (races), or
+     * total points (e.g. Mario Kart VS: any number of races, only total points count).
+     */
+    placementFrom: z.enum(["order", "score"]).default("order"),
+    /** Solo formats: a result that sets or ties the house record must include a photo. */
+    requireRecordProof: z.boolean().default(false),
     /** Record the in-game absolute finishing position (e.g. Mario Kart position among 12 including CPUs). */
     trackAbsolutePosition: z.boolean().default(false),
     contributesToRecords: z.boolean().default(true),
@@ -92,6 +99,10 @@ export const categoryRulesSchema = z
     }
     if (isSoloFormat(r.format) && (r.minParticipants !== 1 || r.maxParticipants !== 1))
       ctx.addIssue({ code: "custom", path: ["minParticipants"], message: "Individual performance formats take one player per result." });
+    if (r.placementFrom === "score" && r.format !== "multiplayer_placement")
+      ctx.addIssue({ code: "custom", path: ["placementFrom"], message: "Ranking by points applies to multiplayer placement only." });
+    if (r.requireRecordProof && !isSoloFormat(r.format))
+      ctx.addIssue({ code: "custom", path: ["requireRecordProof"], message: "Record photos apply to individual performance formats only." });
     if (r.format === "multiplayer_placement" && r.minParticipants < 2)
       ctx.addIssue({ code: "custom", path: ["minParticipants"], message: "Multiplayer placement needs at least two players." });
     if (r.format === "team" && r.maxTeams < r.minTeams)
@@ -130,4 +141,10 @@ export function defaultRules(format: ScoringFormat): CategoryRules {
     case "lowest_score":
       return parseRules({ ...base, minParticipants: 1, maxParticipants: 1, scoreRequired: true, contributesToRatings: false });
   }
+}
+
+/** Whether a solo value sets or ties the current best (null best means no record yet). */
+export function setsOrTiesRecord(format: ScoringFormat, value: number, best: number | null): boolean {
+  if (best == null) return true;
+  return betterDirection(format) === "higher" ? value >= best : value <= best;
 }

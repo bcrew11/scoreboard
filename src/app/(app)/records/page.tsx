@@ -22,6 +22,7 @@ export default async function RecordsPage({ searchParams }: { searchParams: Sear
   const records = snap.records.records.filter((r) => (!pf.player || r.current.holders.some((h) => h.playerId === pf.player!.id) || r.history.some((e) => e.holders.some((h) => h.playerId === pf.player!.id))));
   const byGame = d.games.map((g) => ({ g, list: records.filter((r) => r.gameId === g.id) })).filter((x) => x.list.length);
   const order: HouseRecord["type"][] = ["category_best", "most_first_places", "longest_win_streak", "largest_margin", "highest_rating"];
+  const proofs = new Set(d.results.filter((x) => x.proofPath).map((x) => x.id));
   const holders = (r: HouseRecord, i = r.history.length - 1) => r.history[i]!.holders.map((h) => player(h.playerId)?.displayName ?? "Former player").join(", ");
 
   return (
@@ -42,6 +43,9 @@ export default async function RecordsPage({ searchParams }: { searchParams: Sear
                           <div className="text-[13px]">{recordTitle(r, snap.names)} <span className="text-fg-3">· {recordScope(r, snap.names)}</span></div>
                           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-fg-3">
                             <span className="text-fg-2">{holders(r)}</span>
+                            {r.current.holders.filter((h) => h.resultId && proofs.has(h.resultId)).map((h) => (
+                              <a key={h.resultId} href={`/results/${h.resultId}`} className="text-fg-2 underline-offset-2 hover:text-fg hover:underline">Photo</a>
+                            ))}
                             {r.current.holders.length > 1 && <Badge tone="muted">Tied</Badge>}
                             <span>· set {formatDate(r.current.establishedAt, tz)} · held {formatDuration(requestNow() - r.current.establishedAt)}</span>
                             {r.history.length > 1 && <span>· {r.history.length - 1} previous</span>}

@@ -263,3 +263,32 @@ describe("rules", () => {
     assert.throws(() => parseRules({ format: "fastest_time", minParticipants: 2, maxParticipants: 2 }));
   });
 });
+
+describe("points-ranked multiplayer (Mario Kart VS)", () => {
+  const VS = parseRules({ format: "multiplayer_placement", minParticipants: 2, maxParticipants: 12, placementFrom: "score", scoreRequired: true, allowDraws: true });
+  it("orders by total points and ignores the entered order", () => {
+    const r = resolveSubmission(VS, [
+      { playerId: "A", placement: 1, score: 41 }, { playerId: "B", placement: 2, score: 67 }, { playerId: "C", placement: 3, score: 41 },
+    ]);
+    assert.ok(r.ok);
+    assert.deepEqual(r.value.participants.map((p) => [p.playerId, p.placement]), [["A", 2], ["B", 1], ["C", 2]]);
+  });
+  it("requires every total", () => {
+    assert.equal(resolveSubmission(VS, [{ playerId: "A", score: 10 }, { playerId: "B" }]).ok, false);
+  });
+  it("only applies to multiplayer", () => {
+    assert.throws(() => parseRules({ format: "head_to_head", minParticipants: 2, maxParticipants: 2, placementFrom: "score" }));
+  });
+});
+
+describe("record proof", () => {
+  it("detects a new or tied record", async () => {
+    const { setsOrTiesRecord } = await import("../rules");
+    assert.equal(setsOrTiesRecord("fastest_time", 42000, null), true);
+    assert.equal(setsOrTiesRecord("fastest_time", 41999, 42000), true);
+    assert.equal(setsOrTiesRecord("fastest_time", 42000, 42000), true);
+    assert.equal(setsOrTiesRecord("fastest_time", 42001, 42000), false);
+    assert.equal(setsOrTiesRecord("highest_score", 250, 240), true);
+    assert.equal(setsOrTiesRecord("lowest_score", 40, 38), false);
+  });
+});

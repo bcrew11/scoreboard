@@ -1,9 +1,11 @@
 "use client";
-import { Check, ChevronLeft, RotateCcw, Star, Undo2, WifiOff } from "lucide-react";
+import { Camera, Check, ChevronLeft, RotateCcw, Star, Undo2, WifiOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { submitResult, voidResult, type SubmitInput } from "@/lib/actions/results";
-import { FORMAT_LABELS, isSoloFormat } from "@/lib/domain/rules";
+import { FORMAT_LABELS, isSoloFormat, setsOrTiesRecord } from "@/lib/domain/rules";
+import { compressImage } from "@/lib/image";
+import { getBrowserClient } from "@/lib/supabase/client";
 import { formatNumber, formatTime, ordinal } from "@/lib/domain/format";
 import { useOnline } from "@/lib/hooks/use-online";
 import { resolveSubmission, type SubmissionParticipant, type SubmissionTeam } from "@/lib/domain/normalize";
@@ -38,6 +40,7 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
   const [playedAt, setPlayedAt] = useState("");
   const [showMore, setShowMore] = useState(false);
   const [children, setChildren] = useState<string[]>([]);
+  const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
   const [key, setKey] = useState(() => crypto.randomUUID());
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ id: string; status: string } | null>(null);
@@ -101,6 +104,9 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
         })),
       };
     }
+    if (fmt === "multiplayer_placement" && rules.placementFrom === "score") {
+      return { teams: [], participants: selected.map((id) => ({ playerId: id, score: scores[id] ?? null })) };
+    }
     if (fmt === "multiplayer_placement") {
       const allAbs = rules.trackAbsolutePosition && order.length > 0 && order.every((r) => r.absolutePosition != null);
       return {
@@ -121,6 +127,8 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
 
   const built = build();
   const resolution = rules && selected.length ? resolveSubmission(rules, built.participants, built.teams) : null;
+  const soloValue = solo && selected[0] ? (fmt === "fastest_time" ? times[selected[0]] : scores[selected[0]]) ?? null : null;
+  const needsProof = Boolean(rules?.requireRecordProof && category && soloValue != null && setsOrTiesRecord(fmt!, soloValue, data.recordBests[category.id] ?? null));
 
   const linkable = useMemo(() => {
     if (!category || fmt !== "multiplayer_placement") return [];
@@ -129,7 +137,7 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
   }, [data.linkable, category, fmt, selected]);
 
   const reset = (keepPlayers: boolean) => {
-    setScores({}); setTimes({}); setWinner(null); setTeamScores({}); setTeamWinner(null); setNotes(""); setChildren([]);
+    setScores({}); setTimes({}); setWinner(null); setTeamScores({}); setTeamWinner(null); setNotes(""); setChildren([]); setPhoto(null);
     setOrder(order.map((r) => ({ ...r, absolutePosition: null, score: null })));
     if (!keepPlayers) setSelected([]);
     setKey(crypto.randomUUID());
@@ -151,6 +159,13 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
       childResultIds: children.length ? children : undefined,
     };
     start(async () => {
+      if (needsProof) {
+        if (!photo) { setError("This is a new record. Attach a photo of it to submit."); return; }
+        const path = `${data.userId}/${key}.jpg`;
+        const { error: upErr } = await getBrowserClient().storage.from("proofs").upload(path, photo.blob, { upsert: true, contentType: "image/jpeg" });
+        if (upErr) { setError(`The photo could not be uploaded: ${upErr.message}`); return; }
+        payload.proofPath = path;
+      }
       const res = await submitResult(payload);
       if (!res.ok) { setError(res.error); return; }
       local.pushRecentGame(category.gameId);
@@ -252,7 +267,7 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
     return score(a.id) - score(b.id);
   });
   const scoreLabel = rules!.labels.score ?? (rules!.unit || "Score");
-  const canSubmit = Boolean(resolution?.ok) && online && !pending;
+  const canSubmit = Boolean(resolution?.ok) && online && !pending && (!needsProof || Boolean(photo));
 
   return (
     <div className="flex flex-col gap-5 pb-2">
@@ -274,7 +289,7 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
       </Section>
 
       {selected.length > 0 && (
-        <Section label={solo ? (fmt === "fastest_time" ? rules!.labels.time ?? "Time" : scoreLabel) : twoPlayer ? "Result" : fmt === "team" ? "Teams" : "Finishing order"}>
+        <Section label={solo ? (fmt === "fastest_time" ? rules!.labels.time ?? "Time" : scoreLabel) : twoPlayer ? "Result" : fmt === "team" ? "Teams" : rules!.placementFrom === "score" ? "Total points" : "Finishing order"}>
           {fmt === "fastest_time" && <TimeInput label="Time" value={times[selected[0]!] ?? null} onChange={(v) => setTimes({ [selected[0]!]: v })} />}
 
           {(fmt === "highest_score" || fmt === "lowest_score") && (
@@ -302,7 +317,19 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
             </div>
           )}
 
-          {fmt === "multiplayer_placement" && (
+          {fmt === "multiplayer_placement" && rules!.placementFrom === "score" && (
+            <div className="flex flex-col gap-2">
+              <p className="text-xs text-fg-3">Enter each player&apos;s total points. The order is worked out from the totals.</p>
+              {selected.map((id) => (
+                <div key={id} className="grid grid-cols-[1fr_11rem] items-center gap-3">
+                  <span className="truncate text-sm">{players.get(id)!.name}</span>
+                  <NumberStepper label={`${players.get(id)!.name} ${scoreLabel}`} value={scores[id] ?? null} onChange={(v) => setScores((s) => ({ ...s, [id]: v }))} min={rules!.scoreMin ?? 0} max={rules!.scoreMax} />
+                </div>
+              ))}
+            </div>
+          )}
+
+          {fmt === "multiplayer_placement" && rules!.placementFrom !== "score" && (
             <PlacementList rows={order} onChange={setOrder} players={players} showAbsolute={rules!.trackAbsolutePosition}
               scoreLabel={rules!.scoreRequired || rules!.labels.score ? scoreLabel : null} />
           )}
@@ -337,6 +364,28 @@ export function AddResultForm({ data, options, onDone }: { data: EntryData; opti
               )}
             </div>
           )}
+        </Section>
+      )}
+
+      {needsProof && (
+        <Section label="Record photo">
+          <p className="-mt-1 text-xs text-fg-3">
+            {data.recordBests[category.id] == null ? "This is the first time on the board, so it sets the record." : "This sets or ties the house record."} Attach a photo of the result so others can verify it.
+          </p>
+          <label className="flex cursor-pointer items-center gap-3 rounded-md border border-dashed border-line-strong bg-bg-2 p-3 hover:bg-hover">
+            {photo
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img src={photo.url} alt="Record photo" className="h-20 w-28 rounded object-cover" />
+              : <span className="flex h-20 w-28 items-center justify-center rounded border border-line text-fg-3"><Camera size={22} /></span>}
+            <span className="text-sm">{photo ? "Replace photo" : "Take or choose a photo"}</span>
+            <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only"
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                try { const blob = await compressImage(f); setPhoto({ blob, url: URL.createObjectURL(blob) }); setError(null); }
+                catch { setError("That photo could not be read. Try a JPEG or PNG."); }
+              }} />
+          </label>
         </Section>
       )}
 

@@ -41,7 +41,7 @@ export default async function AdminGame({ params, searchParams }: { params: Prom
               <input type="hidden" name="game" value={g.id} />
               <Input name="name" placeholder="Name, e.g. a track" required maxLength={60} />
               <Input name="description" placeholder="Description (optional)" maxLength={500} />
-              <RulesFields />
+              <RulesFields defaults={{ requireRecordProof: g.slug === "trackmania" }} />
               <Button type="submit" variant="primary">Create category</Button>
             </form>
           </Panel>

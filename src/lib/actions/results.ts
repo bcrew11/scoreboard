@@ -28,6 +28,8 @@ const submitSchema = z.object({
   idempotencyKey: z.string().uuid(),
   tournamentMatchId: z.string().uuid().nullable().optional(),
   childResultIds: z.array(z.string().uuid()).max(32).optional(),
+  /** Storage path of an uploaded record photo: "<user id>/<file>". */
+  proofPath: z.string().regex(/^[0-9a-f-]{36}\/[A-Za-z0-9._-]{1,100}$/).nullable().optional(),
 });
 export type SubmitInput = z.infer<typeof submitSchema>;
 
@@ -66,6 +68,7 @@ export async function submitResult(input: SubmitInput): Promise<ActionResult<{ i
       p_parent_result_id: null,
       p_tournament_match_id: v.tournamentMatchId ?? null,
       p_child_result_ids: v.childResultIds?.length ? v.childResultIds : null,
+      p_proof_path: v.proofPath ?? null,
     });
     if (error) return { ok: false, error: friendly(error.message) };
     revalidatePath("/", "layout");
@@ -115,7 +118,7 @@ export async function requestCorrection(resultId: string, reason: string): Promi
   return { ok: true, data: undefined };
 }
 
-const editSchema = submitSchema.omit({ categoryId: true, idempotencyKey: true, tournamentMatchId: true, childResultIds: true }).extend({
+const editSchema = submitSchema.omit({ categoryId: true, idempotencyKey: true, tournamentMatchId: true, childResultIds: true, proofPath: true }).extend({
   resultId: z.string().uuid(),
   playedAt: z.string().datetime({ offset: true }),
   reason: z.string().trim().min(3).max(500),
