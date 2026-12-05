@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Filters } from "@/components/layout/filters";
 import { formatBadge, SoloLeaderboard, VersusLeaderboard } from "@/components/stats/category-boards";
 import { CategoryHeadToHead } from "@/components/stats/category-head-to-head";
+import { GameHeadToHead } from "@/components/stats/game-head-to-head";
 import { ResultList } from "@/components/stats/result-list";
 import { AddResultButton } from "@/components/entry/add-result-button";
 import { LinkTabs } from "@/components/ui/tabs";
@@ -45,7 +46,8 @@ export default async function GamePage({ params, searchParams }: { params: Promi
   const looseCats = cats.filter((c) => !c.groupLabel);
   const groups = [...new Map([...cats].filter((c) => c.groupLabel).sort((a, b) => (b.groupOrder ?? 0) - (a.groupOrder ?? 0)).map((c) => [c.groupLabel!, true])).keys()];
   const tabCats = [...looseCats, ...(cat?.groupLabel ? [cat] : [])];
-  const tabs = [{ label: "Overview", value: "overview", href: `/games/${slug}${qs({})}` }, ...tabCats.map((c) => ({ label: c.name, value: c.slug, href: `/games/${slug}${qs({ cat: c.slug })}` }))];
+  const h2hView = catSlug === "h2h";
+  const tabs = [{ label: "Overview", value: "overview", href: `/games/${slug}${qs({})}` }, { label: "Head-to-head", value: "h2h", href: `/games/${slug}${qs({ cat: "h2h" })}` }, ...tabCats.map((c) => ({ label: c.name, value: c.slug, href: `/games/${slug}${qs({ cat: c.slug })}` }))];
   const gameContests = snap.contests.filter((c) => c.gameId === game.id);
   const records = snap.records.records.filter((r) => r.gameId === game.id && (!cat || r.categoryId === cat.id || r.categoryId === null));
 
@@ -56,7 +58,9 @@ export default async function GamePage({ params, searchParams }: { params: Promi
       </PageHeader>
       <div className="mb-4"><LinkTabs tabs={tabs} param="cat" /></div>
 
-      {!cat ? (
+      {h2hView ? (
+        <GameHeadToHead d={d} snap={snap} cats={cats} gameSlug={slug} viewerPlayerId={viewer.playerId} label={game.slug === "trackmania" ? "Track" : game.name} />
+      ) : !cat ? (
         <div className="grid gap-4 lg:grid-cols-12">
           <div className="grid grid-cols-2 gap-4 rounded-lg border border-line bg-surface p-4 md:grid-cols-4 lg:col-span-12">
             <Stat label="Results" value={gameContests.length} size="lg" sub={pf.label} />
