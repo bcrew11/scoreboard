@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ProgressionChart } from "@/components/charts/charts";
+import { recordCategoryIds, recordsHeldBoard, RecordsHeldTable } from "@/components/stats/records-held";
 import { ResultList } from "@/components/stats/result-list";
 import { FormDots } from "@/components/ui/bits";
 import { buttonClass } from "@/components/ui/button";
@@ -33,6 +34,12 @@ export default async function HeadToHeadPage({ searchParams }: { searchParams: S
   const separate = a && b ? separateCats
     .map((catId) => ({ catId, h: headToHead(snap.contests.filter((c) => c.categoryId === catId), a.id, b.id, { allHeadToHead: true }) }))
     .filter((x) => x.h.meetings > 0) : [];
+  // Most records per game, for games with individual-performance categories.
+  const recordGames = d.games
+    .filter((g) => !pf.game || g.id === pf.game.id)
+    .map((g) => ({ game: g, ids: recordCategoryIds(snap, g.id) }))
+    .filter((x) => x.ids.size > 0)
+    .map((x) => ({ ...x, board: recordsHeldBoard(snap, x.ids) }));
   const sel = "h-9 rounded-md border border-line bg-surface px-3 text-sm";
 
   return (
@@ -134,6 +141,17 @@ export default async function HeadToHeadPage({ searchParams }: { searchParams: S
           </div>
         )}
       </Panel>
+
+      {recordGames.length > 0 && (
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          {recordGames.map(({ game, board }) => (
+            <Panel key={game.id} title={`${game.name} · most records`} note="Current house records; a tied record counts for each holder" bodyClassName="px-4 pb-2 pt-1"
+              action={<Link href={`/games/${game.slug}?cat=h2h`} className="text-xs text-fg-2 hover:text-fg">Game head-to-head</Link>}>
+              <RecordsHeldTable d={d} board={board} viewerPlayerId={viewer.playerId} compact playedLabel={game.slug === "trackmania" ? "Tracks driven" : "Categories played"} />
+            </Panel>
+          ))}
+        </div>
+      )}
     </>
   );
 }

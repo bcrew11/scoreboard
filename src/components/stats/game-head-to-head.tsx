@@ -1,12 +1,9 @@
 import type { Dataset, Snapshot } from "@/lib/domain/engine";
-import { isSoloFormat } from "@/lib/domain/rules";
 import type { CategoryRef } from "@/lib/domain/types";
-import { playerById } from "@/lib/view";
-import { PlayerLink } from "../ui/bits";
-import { DataTable } from "../ui/data-table";
 import { EmptyState } from "../ui/empty";
 import { Panel } from "../ui/panel";
 import { CategoryHeadToHead } from "./category-head-to-head";
+import { recordCategoryIds, recordsHeldBoard, RecordsHeldTable } from "./records-held";
 
 /**
  * A game's head-to-head tab: player-vs-player records for each competitive
@@ -15,7 +12,6 @@ import { CategoryHeadToHead } from "./category-head-to-head";
 export function GameHeadToHead({ d, snap, cats, gameSlug, viewerPlayerId, label }: {
   d: Dataset; snap: Snapshot; cats: CategoryRef[]; gameSlug: string; viewerPlayerId: string | null; label: string;
 }) {
-  const player = playerById(d);
   const contestsOf = (id: string) => snap.contests.filter((c) => c.categoryId === id);
   const versusCats = cats
     .filter((c) => snap.contests.some((x) => x.categoryId === c.id && x.kind === "versus"))
@@ -28,16 +24,9 @@ export function GameHeadToHead({ d, snap, cats, gameSlug, viewerPlayerId, label 
     });
 
   // Records held: current house bests in this game's individual-performance categories.
-  const soloIds = new Set(cats.filter((c) => snap.contests.some((x) => x.categoryId === c.id && x.kind === "solo" && isSoloFormat(x.format))).map((c) => c.id));
-  const best = snap.records.records.filter((r) => r.type === "category_best" && r.categoryId && soloIds.has(r.categoryId));
-  const rows = new Map<string, { held: number; tied: number; set: number; tracks: number }>();
-  const row = (id: string) => { if (!rows.has(id)) rows.set(id, { held: 0, tied: 0, set: 0, tracks: 0 }); return rows.get(id)!; };
-  for (const r of best) {
-    for (const h of r.current.holders) { row(h.playerId).held++; if (r.current.holders.length > 1) row(h.playerId).tied++; }
-    for (const e of r.history) for (const h of e.holders) row(h.playerId).set++;
-  }
-  for (const pb of snap.records.personalBests) if (soloIds.has(pb.categoryId)) row(pb.playerId).tracks++;
-  const board = [...rows.entries()].sort((a, b) => b[1].held - a[1].held || b[1].set - a[1].set || b[1].tracks - a[1].tracks);
+  const catIds = new Set(cats.map((c) => c.id));
+  const soloIds = new Set([...recordCategoryIds(snap)].filter((id) => catIds.has(id)));
+  const board = recordsHeldBoard(snap, soloIds);
 
   return (
     <div className="grid gap-4">
@@ -53,24 +42,7 @@ export function GameHeadToHead({ d, snap, cats, gameSlug, viewerPlayerId, label 
       })}
       {soloIds.size > 0 && (
         <Panel title={`${label} records held`} note="Current house records; a tied record counts for each holder" bodyClassName="px-4 pb-2 pt-1">
-          {board.length === 0 ? <EmptyState title="No records yet" /> : (
-            <DataTable
-              columns={[{ label: "#", width: "2.5rem" }, { label: "Player" }, { label: "Records held", align: "right", sortable: true }, { label: "Tied", align: "right", sortable: true, hideBelow: "sm" },
-                { label: "Records set", align: "right", sortable: true, title: "Every time this player set or tied a record, including ones since broken" }, { label: "Tracks driven", align: "right", sortable: true, hideBelow: "sm" }]}
-              rows={board.map(([id, r], i) => {
-                const p = player(id);
-                return {
-                  key: id, highlight: id === viewerPlayerId,
-                  sort: [i + 1, p?.displayName ?? "", r.held, r.tied, r.set, r.tracks],
-                  cells: [<span key="i" className="num font-semibold">{i > 0 && board[i - 1]![1].held === r.held ? "–" : i + 1}</span>,
-                    p ? <PlayerLink key="p" id={p.id} name={p.displayName} slug={p.slug} avatarUrl={p.avatarUrl} /> : "Former player",
-                    <span key="h" className={i === 0 && r.held > 0 ? "font-semibold text-accent" : "font-medium"}>{r.held}</span>,
-                    <span key="t" className="text-fg-2">{r.tied || "—"}</span>, <span key="s" className="text-fg-2">{r.set}</span>, <span key="d" className="text-fg-2">{r.tracks}</span>],
-                };
-              })}
-              animateRows
-            />
-          )}
+          <RecordsHeldTable d={d} board={board} viewerPlayerId={viewerPlayerId} playedLabel={gameSlug === "trackmania" ? "Tracks driven" : "Categories played"} />
         </Panel>
       )}
     </div>
