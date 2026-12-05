@@ -274,3 +274,24 @@ export async function recalculate() {
   });
   back("/admin/data", error ? error.message : `Recalculated ${snap.allContests.length} results: ${snap.careerRatings.events.length} rating events, ${records.length} record entries, ${snap.milestones.length} milestones.`, Boolean(error));
 }
+
+// ---------------------------------------------------------------- sign-up approvals
+
+/** Approve a pending account: link an existing player, or create one with the given name. */
+export async function approveAccount(fd: FormData) {
+  const supabase = await db();
+  const player = str(fd, "player");
+  const { error } = await supabase.rpc("approve_account", {
+    p_user_id: str(fd, "user"),
+    p_player_id: player && player !== "new" ? player : null,
+    p_role: z.enum(["player", "admin", "guest"]).catch("player").parse(str(fd, "role")),
+    p_display_name: str(fd, "name") || null,
+  });
+  back("/admin/players", error ? error.message : "Account approved.", Boolean(error));
+}
+
+export async function rejectAccount(fd: FormData) {
+  const supabase = await db();
+  const { error } = await supabase.rpc("reject_account", { p_user_id: str(fd, "user") });
+  back("/admin/players", error ? error.message : "Account declined.", Boolean(error));
+}

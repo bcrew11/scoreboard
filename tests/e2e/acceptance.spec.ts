@@ -47,11 +47,10 @@ test("8-9. appearance is per user and persists across sign-in", async ({ browser
   await signIn(pb, env.playerB);
   await pa.goto("/settings");
   await pa.getByRole("button", { name: "Auburn Tigers" }).click();
-  await pa.getByRole("button", { name: "Save appearance" }).click();
-  await expect(pa.getByText("Saved.")).toBeVisible();
+  await expect(pa.getByText("Saved to your account.")).toBeVisible();
   await pb.goto("/settings");
   await pb.getByRole("button", { name: "Volt" }).click();
-  await pb.getByRole("button", { name: "Save appearance" }).click();
+  await expect(pb.getByText("Saved to your account.")).toBeVisible();
   await pa.context().clearCookies();
   await signIn(pa, env.playerA);
   const accentA = await pa.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--acc-d").trim());

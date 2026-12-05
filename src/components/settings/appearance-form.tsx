@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Check, RotateCcw } from "lucide-react";
 import { saveAppearance } from "@/lib/actions/settings";
 import { normalizeHex } from "@/lib/theme/color";
@@ -9,8 +9,17 @@ import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Segmented } from "../ui/tabs";
 
+let systemListener: (() => void) | null = null;
+
+/** Apply appearance to the whole page immediately (the server render catches up on the next navigation). */
 function applyToDocument(p: AppearancePrefs) {
   const d = document.documentElement;
+  const media = matchMedia("(prefers-color-scheme: light)");
+  if (systemListener) { media.removeEventListener("change", systemListener); systemListener = null; }
+  if (p.mode === "system") {
+    systemListener = () => d.setAttribute("data-theme", media.matches ? "light" : "dark");
+    media.addEventListener("change", systemListener);
+  }
   const dark = themeVars(p, "dark"), light = themeVars(p, "light");
   d.classList.add("theme-transition");
   d.style.setProperty("--acc-d", dark["--accent"]!); d.style.setProperty("--acc2-d", dark["--accent-2"]!); d.style.setProperty("--accfg-d", dark["--accent-fg"]!);
@@ -27,20 +36,28 @@ export function AppearanceForm({ initial }: { initial: AppearancePrefs }) {
   const [hexText, setHexText] = useState(initial.customAccent ?? "");
   const [hex2Text, setHex2Text] = useState(initial.customSecondary ?? "");
   const [msg, setMsg] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scheme = p.mode === "light" ? "light" : "dark";
   const vars = useMemo(() => themeVars(p, scheme), [p, scheme]);
-  const set = (patch: Partial<AppearancePrefs>) => { setMsg(null); setP((x) => ({ ...x, ...patch })); };
-  const dirty = JSON.stringify(p) !== JSON.stringify(initial);
   const team = TEAMS.find((t) => t.id === p.accent);
 
-  const save = (next = p) => start(async () => {
-    const r = await saveAppearance(next);
-    if (!r.ok) { setMsg(r.error); return; }
+  // Every change applies to the whole app at once and is saved shortly after.
+  const save = (next: AppearancePrefs) => {
+    if (timer.current) clearTimeout(timer.current);
+    setMsg("Saving…");
+    timer.current = setTimeout(async () => {
+      const r = await saveAppearance(next);
+      setMsg(r.ok ? "Saved to your account." : r.error);
+      if (r.ok) router.refresh();
+    }, 500);
+  };
+  const set = (patch: Partial<AppearancePrefs>) => {
+    const next = { ...p, ...patch };
+    setP(next);
+    if (next.accent === "custom" && !next.customAccent) return;
     applyToDocument(next);
-    setMsg("Saved. Applies on every device you sign in to.");
-    router.refresh();
-  });
+    save(next);
+  };
 
   const swatch = (id: string, name: string, colors: string[]) => (
     <button key={id} type="button" onClick={() => set({ accent: id })} aria-pressed={p.accent === id} title={name}
@@ -89,8 +106,7 @@ export function AppearanceForm({ initial }: { initial: AppearancePrefs }) {
         )}
         <p className="text-xs text-fg-3">Accents are automatically lightened or deepened to keep text contrast at WCAG AA in both dark and light modes.</p>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="primary" disabled={!dirty || pending} onClick={() => save()}>{pending ? "Saving…" : "Save appearance"}</Button>
-          <Button variant="ghost" onClick={() => { setHexText(""); setHex2Text(""); setP(DEFAULT_APPEARANCE); save(DEFAULT_APPEARANCE); }}><RotateCcw size={14} />Reset to default</Button>
+          <Button variant="ghost" className="-ml-3" onClick={() => { setHexText(""); setHex2Text(""); setP(DEFAULT_APPEARANCE); applyToDocument(DEFAULT_APPEARANCE); save(DEFAULT_APPEARANCE); }}><RotateCcw size={14} />Reset to default</Button>
           {msg && <span role="status" className="text-sm text-fg-2">{msg}</span>}
         </div>
       </div>

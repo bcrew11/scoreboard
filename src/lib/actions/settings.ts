@@ -49,3 +49,15 @@ export async function signOut() {
   await supabase.auth.signOut();
   revalidatePath("/", "layout");
 }
+
+/** Create and link a player profile for a member who has none (for example the first administrator). */
+export async function createMyPlayer(displayName: string): Promise<ActionResult> {
+  await requireMember();
+  const name = z.string().trim().min(1).max(40).safeParse(displayName);
+  if (!name.success) return { ok: false, error: "Display name must be 1–40 characters." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("create_my_player", { p_display_name: name.data });
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/", "layout");
+  return { ok: true, data: undefined };
+}

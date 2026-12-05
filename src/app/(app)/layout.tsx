@@ -50,6 +50,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="flex min-h-dvh">
         <Sidebar isAdmin={viewer.isAdmin} isMember={viewer.isMember} signedIn={viewer.signedIn} />
         <main className="safe-top min-w-0 flex-1 pb-[calc(env(safe-area-inset-bottom)+88px)] md:pb-10">
+          {viewer.signedIn && viewer.approvalStatus === "pending" && (
+            <div className="border-b border-line bg-bg-2 px-4 py-2 text-[13px] text-fg-2 md:px-8">
+              Your account is waiting for approval. You can look around; recording results unlocks once an administrator approves you.
+            </div>
+          )}
           {!viewer.signedIn && (
             <div className="flex items-center justify-between gap-3 border-b border-line bg-bg-2 px-4 py-2 text-[13px] text-fg-2 md:px-8">
               <span>Viewing as a visitor. Sign in to record results.</span>

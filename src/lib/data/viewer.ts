@@ -25,6 +25,9 @@ export interface Viewer {
   role: Role;
   active: boolean;
   playerId: string | null;
+  /** "pending" while a self-registered account awaits administrator approval. */
+  approvalStatus: "pending" | "approved" | "rejected" | null;
+  requestedName: string | null;
   canView: boolean;
   isMember: boolean;
   isAdmin: boolean;
@@ -66,12 +69,12 @@ export const getAccess = cache(async (): Promise<Viewer | null> => {
     const { data: settings } = await supabase.from("app_settings").select("*").maybeSingle();
     const s = mapSettings(settings);
     return {
-      signedIn: false, userId: "", email: null, role: "guest", active: false, playerId: null,
+      signedIn: false, userId: "", email: null, role: "guest", active: false, playerId: null, approvalStatus: null, requestedName: null,
       isMember: false, isAdmin: false, canView: s.guestAccess, settings: s, appearance: DEFAULT_APPEARANCE,
     };
   }
   const [{ data: profile }, { data: prefs }, { data: settings }] = await Promise.all([
-    supabase.from("profiles").select("role, is_active, player_id, email").eq("user_id", auth.user.id).maybeSingle(),
+    supabase.from("profiles").select("role, is_active, player_id, email, approval_status, requested_name").eq("user_id", auth.user.id).maybeSingle(),
     supabase.from("appearance_preferences").select("*").eq("user_id", auth.user.id).maybeSingle(),
     supabase.from("app_settings").select("*").maybeSingle(),
   ]);
@@ -86,9 +89,11 @@ export const getAccess = cache(async (): Promise<Viewer | null> => {
     role,
     active,
     playerId: profile?.player_id ?? null,
+    approvalStatus: profile?.approval_status ?? null,
+    requestedName: profile?.requested_name ?? null,
     isMember,
     isAdmin: active && role === "admin",
-    canView: isMember || (active && role === "guest" && s.guestAccess),
+    canView: isMember || s.guestAccess,
     settings: s,
     appearance: prefs
       ? {
