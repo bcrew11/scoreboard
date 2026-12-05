@@ -255,3 +255,36 @@ select pg_temp.act_as('');
 select pg_temp.check((select bool_and(status = 'official') from results), 'visitors see official results only');
 select pg_temp.expect_error($$select public.submit_result(gen_random_uuid(), now(), '[]', null, null, gen_random_uuid())$$, 'permission denied');
 reset role;
+
+-- ---------------------------------------------------------------- sign-up and approval
+reset role;
+insert into auth.users (email, raw_user_meta_data) values ('newbie@house.test', '{"display_name": "Newbie", "role": "admin"}');
+select pg_temp.check((select role = 'guest' and not is_active and approval_status = 'pending' and requested_name = 'Newbie' from profiles where email = 'newbie@house.test'), 'sign-up is pending; metadata role ignored');
+set role authenticated;
+select pg_temp.act_as('newbie@house.test');
+select pg_temp.expect_error($$select public.submit_result((select id from ids where name = 'stb'), now(), '[]', null, null, gen_random_uuid())$$, 'Not permitted');
+select pg_temp.expect_error($$select public.approve_account(auth.uid())$$, 'Not permitted');
+select pg_temp.expect_error($$select public.create_my_player('Me')$$, 'Not permitted');
+select pg_temp.act_as('alex@house.test');
+select pg_temp.expect_error(format($$select public.approve_account(%L)$$, (select user_id from profiles where email = 'newbie@house.test')), 'Not permitted');
+select pg_temp.act_as('admin@house.test');
+select public.approve_account((select user_id from profiles where email = 'newbie@house.test'));
+select pg_temp.check((select p.role = 'player' and p.is_active and p.approval_status = 'approved' and pl.display_name = 'Newbie' and pl.slug = 'newbie'
+  from profiles p join players pl on pl.id = p.player_id where p.email = 'newbie@house.test'), 'approval creates the player profile');
+select pg_temp.expect_error($$select public.approve_account(auth.uid())$$, 'own permission level');
+reset role;
+insert into auth.users (email, raw_user_meta_data) values ('spam@house.test', '{"display_name": "Spam"}');
+set role authenticated;
+select pg_temp.act_as('admin@house.test');
+select public.reject_account((select user_id from profiles where email = 'spam@house.test'));
+select pg_temp.check((select approval_status = 'rejected' and not is_active from profiles where email = 'spam@house.test'), 'rejected');
+-- Admin without a player can create their own; duplicate slugs get a suffix.
+select pg_temp.check((select player_id is not null from profiles where user_id = auth.uid()), 'admin bootstrap created a player');
+reset role;
+update profiles set player_id = null where email = 'admin@house.test';
+set role authenticated;
+select pg_temp.act_as('admin@house.test');
+select public.create_my_player('Newbie');
+select pg_temp.check((select pl.slug = 'newbie-2' from profiles p join players pl on pl.id = p.player_id where p.email = 'admin@house.test'), 'unique slug');
+select pg_temp.expect_error($$select public.create_my_player('Again')$$, 'already have');
+reset role;

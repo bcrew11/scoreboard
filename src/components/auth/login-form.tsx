@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { login, sendMagicLink, type LoginState } from "@/lib/actions/auth";
 import { Button } from "../ui/button";
@@ -28,6 +29,7 @@ export function LoginForm({ admin, next, notice }: { admin?: boolean; next?: str
         </form>
       )}
       {!admin && <button type="button" onClick={() => setMagic((m) => !m)} className="text-[13px] text-fg-2 hover:text-fg">{magic ? "Use password instead" : "Sign in with an email link"}</button>}
+      {!admin && <p className="text-center text-[13px] text-fg-2">New here? <Link href="/signup" className="text-fg underline-offset-4 hover:underline">Create an account</Link></p>}
     </div>
   );
 }

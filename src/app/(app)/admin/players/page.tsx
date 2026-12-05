@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/bits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/fields";
 import { PageHeader, Panel } from "@/components/ui/panel";
-import { createPlayer, inviteUser, setPlayerArchived, updateAccount, updatePlayer } from "@/lib/actions/admin";
+import { approveAccount, createPlayer, inviteUser, rejectAccount, setPlayerArchived, updateAccount, updatePlayer } from "@/lib/actions/admin";
 import { loadData } from "@/lib/data/load";
 import { requireAdmin } from "@/lib/data/viewer";
 import { createClient } from "@/lib/supabase/server";
@@ -18,7 +18,7 @@ export default async function AdminPlayers({ searchParams }: { searchParams: Sea
   const { raw } = await loadData();
   const supabase = await createClient();
   const [{ data: profiles }, { data: invites }] = await Promise.all([
-    supabase.from("profiles").select("user_id, email, role, is_active, player_id, created_at").order("created_at"),
+    supabase.from("profiles").select("user_id, email, role, is_active, player_id, created_at, approval_status, requested_name").order("created_at"),
     supabase.from("invitations").select("id, email, role, player_id, expires_at, accepted_at").is("accepted_at", null).order("created_at", { ascending: false }),
   ]);
   const players = raw.players;
@@ -28,6 +28,30 @@ export default async function AdminPlayers({ searchParams }: { searchParams: Sea
     <>
       <PageHeader title="Players and accounts" />
       <Flash sp={sp} />
+      {(profiles ?? []).some((u) => u.approval_status === "pending") && (
+        <Panel className="mb-4" title="Waiting for approval" note="People who created an account from the sign-in page" bodyClassName="p-0">
+          <ul className="divide-y divide-line">
+            {(profiles ?? []).filter((u) => u.approval_status === "pending").map((u) => (
+              <li key={u.user_id} className="px-4 py-3">
+                <div className="mb-2 text-[13px]"><span className="font-medium">{u.requested_name ?? "No name given"}</span> <span className="text-fg-3">· {u.email} · signed up {new Date(u.created_at).toLocaleDateString()}</span></div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <form action={approveAccount} className="flex flex-wrap items-center gap-2">
+                    <input type="hidden" name="user" value={u.user_id} />
+                    <select name="player" defaultValue="new" aria-label="Player profile" className={sel}>
+                      <option value="new">New player profile</option>
+                      {players.filter((p) => !p.archived_at && !(profiles ?? []).some((x) => x.player_id === p.id)).map((p) => <option key={p.id} value={p.id}>Link to {p.display_name}</option>)}
+                    </select>
+                    <Input name="name" defaultValue={u.requested_name ?? ""} aria-label="Display name for a new profile" className="h-8 w-36" maxLength={40} />
+                    <select name="role" defaultValue="player" aria-label="Role" className={sel}><option value="player">Player</option><option value="admin">Administrator</option><option value="guest">Viewer only</option></select>
+                    <Button type="submit" size="sm" variant="primary">Approve</Button>
+                  </form>
+                  <form action={rejectAccount}><input type="hidden" name="user" value={u.user_id} /><ConfirmButton message={`Decline ${u.email}? They will not be able to record results.`}>Decline</ConfirmButton></form>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
       <div className="grid gap-4 xl:grid-cols-2">
         <Panel title="Players" note="Competitive profiles. Archived players keep their history." bodyClassName="p-0">
           <ul className="divide-y divide-line">
@@ -56,11 +80,11 @@ export default async function AdminPlayers({ searchParams }: { searchParams: Sea
 
         <Panel title="Accounts" note="Sign-in accounts and permission levels" bodyClassName="p-0">
           <ul className="divide-y divide-line">
-            {(profiles ?? []).map((u) => (
+            {(profiles ?? []).filter((u) => u.approval_status !== "pending").map((u) => (
               <li key={u.user_id} className="px-4 py-2.5">
                 <form action={updateAccount} className="flex flex-wrap items-center gap-2">
                   <input type="hidden" name="user" value={u.user_id} />
-                  <span className="min-w-0 flex-1 truncate text-[13px]">{u.email}{u.user_id === viewer.userId && <Badge tone="muted" className="ml-2">You</Badge>}</span>
+                  <span className="min-w-0 flex-1 truncate text-[13px]">{u.email}{u.user_id === viewer.userId && <Badge tone="muted" className="ml-2">You</Badge>}{u.approval_status === "rejected" && <Badge tone="muted" className="ml-2">Declined</Badge>}</span>
                   <select name="role" defaultValue={u.role} aria-label="Role" className={sel} disabled={u.user_id === viewer.userId}><option value="guest">Guest</option><option value="player">Player</option><option value="admin">Administrator</option></select>
                   <select name="player" defaultValue={u.player_id ?? ""} aria-label="Linked player" className={sel} disabled={u.user_id === viewer.userId}><option value="">No player</option>{players.map((p) => <option key={p.id} value={p.id}>{p.display_name}</option>)}</select>
                   <select name="active" defaultValue={u.is_active ? "1" : "0"} aria-label="Status" className={sel} disabled={u.user_id === viewer.userId}><option value="1">Active</option><option value="0">Deactivated</option></select>
