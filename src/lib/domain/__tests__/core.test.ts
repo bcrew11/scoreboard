@@ -292,3 +292,35 @@ describe("record proof", () => {
     assert.equal(setsOrTiesRecord("lowest_score", 40, 38), false);
   });
 });
+
+describe("Hot Seat sessions and races", () => {
+  const RACES = { format: "multiplayer_placement" as const, minParticipants: 2, maxParticipants: 8, ratingScope: "category" as const, countsInHeadToHead: false, hideInEntry: true };
+  const SESSION = { format: "multiplayer_placement" as const, minParticipants: 2, maxParticipants: 8, placementFrom: "score" as const, scoreRequired: true, allowDraws: true, ratingScope: "category" as const, sessionRacesCategory: "hot-seat-races" };
+  const r1 = result(RACES, [{ playerId: "A", placement: 1 }, { playerId: "B", placement: 2 }, { playerId: "C", placement: 3 }], { id: "r1", categoryId: "races", parentResultId: "s1", playedAt: day(3, 20) });
+  const r2 = result(RACES, [{ playerId: "B", placement: 1 }, { playerId: "A", placement: 2 }, { playerId: "C", placement: 3 }], { id: "r2", categoryId: "races", parentResultId: "s1", playedAt: day(3, 21) });
+  const r3 = result(RACES, [{ playerId: "A", placement: 1 }, { playerId: "C", placement: 2 }, { playerId: "B", placement: 3 }], { id: "r3", categoryId: "races", parentResultId: "s1", playedAt: day(3, 22) });
+  const s1 = result(SESSION, [{ playerId: "A", score: 2, placement: 1 }, { playerId: "B", score: 1, placement: 2 }, { playerId: "C", score: 0, placement: 3 }], { id: "s1", categoryId: "session", playedAt: day(3, 23) });
+  const c = toContests([r1, r2, r3, s1]);
+
+  it("the session winner gets head-to-head wins; races stay out of the general head-to-head", () => {
+    const hh = headToHead(c, "A", "B");
+    assert.equal(hh.meetings, 1, "only the session");
+    assert.deepEqual([hh.combined.wins, hh.combined.losses], [1, 0]);
+    const m = headToHeadMatrix(c, ["A", "B", "C"]);
+    assert.deepEqual(m.B!.C, { wins: 1, losses: 0, draws: 0 });
+  });
+
+  it("race head-to-head is available separately", () => {
+    const races = c.filter((x) => x.categoryId === "races");
+    const hh = headToHead(races, "A", "B", { allHeadToHead: true });
+    assert.deepEqual([hh.combined.wins, hh.combined.losses], [2, 1]);
+    assert.equal(playerStats(races, "A", { allHeadToHead: true }).pairwiseWins, 5);
+    assert.equal(playerStats(c, "A").pairwiseWins, 2, "general counts the session only");
+  });
+
+  it("rates sessions and races in their own pools", () => {
+    const s = computeRatings(c);
+    assert.ok(s.events.some((e) => e.resultId === "s1"), "session rated despite having races");
+    assert.equal(s.events.filter((e) => e.pool === "cat:races").length, 9);
+  });
+});

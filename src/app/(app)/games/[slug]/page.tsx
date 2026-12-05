@@ -2,6 +2,7 @@ import { requestNow } from "@/lib/time";
 import { notFound } from "next/navigation";
 import { Filters } from "@/components/layout/filters";
 import { formatBadge, SoloLeaderboard, VersusLeaderboard } from "@/components/stats/category-boards";
+import { CategoryHeadToHead } from "@/components/stats/category-head-to-head";
 import { ResultList } from "@/components/stats/result-list";
 import { AddResultButton } from "@/components/entry/add-result-button";
 import { LinkTabs } from "@/components/ui/tabs";
@@ -144,6 +145,11 @@ export default async function GamePage({ params, searchParams }: { params: Promi
                 ? <SoloLeaderboard d={d} snap={snap} categoryId={cat.id} rules={rules} minAttempts={rules.minContestsForRanking} timeZone={tz} highlight={pf.player?.id ?? viewer.playerId} />
                 : <VersusLeaderboard d={d} snap={snap} pool={pool} contests={cs} rules={rules} minContests={rules.minContestsForRanking} highlight={pf.player?.id ?? viewer.playerId} />}
             </Panel>
+            {!solo && (
+              <Panel className="lg:col-span-12" title="Player vs player" note={rules.countsInHeadToHead ? undefined : "Kept separate from the general head-to-head"}>
+                <CategoryHeadToHead d={d} contests={cs} gameSlug={slug} highlight={viewer.playerId} />
+              </Panel>
+            )}
             <Panel className="lg:col-span-7" title={solo ? "Recent attempts" : "Recent results"}><ResultList contests={pf.player ? filterContests(cs, { playerId: pf.player.id }) : cs} names={snap.names} showGame={false} timeZone={tz} limit={15} /></Panel>
             <Panel className="lg:col-span-5" title="Records"><RecordList records={records} snap={snap} d={d} tz={tz} /></Panel>
           </div>

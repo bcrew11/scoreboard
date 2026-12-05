@@ -47,6 +47,11 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
   // Opponents
   const opponents = d.players.filter((o) => o.id !== p.id).map((o) => ({ o, h: headToHead(mine, p.id, o.id) })).filter((x) => x.h.meetings > 0)
     .sort((a, b) => b.h.meetings - a.h.meetings);
+  const separateCats = [...new Set(mine.filter((c) => c.rules.countsInHeadToHead === false).map((c) => c.categoryId))];
+  const separate = separateCats.map((catId) => {
+    const cs = mine.filter((c) => c.categoryId === catId);
+    return { catId, rows: d.players.filter((o) => o.id !== p.id).map((o) => ({ o, h: headToHead(cs, p.id, o.id, { allHeadToHead: true }) })).filter((x) => x.h.meetings > 0) };
+  }).filter((x) => x.rows.length);
   const pbs = snap.records.personalBests.filter((b) => b.playerId === p.id);
   const held = snap.records.records.filter((r) => r.current.holders.some((h) => h.playerId === p.id));
   const milestones = snap.milestones.filter((m) => m.playerId === p.id);
@@ -120,6 +125,20 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
                 <span key="n">{o.displayName}</span>, <span key="m">{h.meetings}</span>, <span key="d">{formatRecord(h.direct.wins, h.direct.losses, h.direct.draws, true)}</span>,
                 <span key="w">{formatPct(h.direct.winPctA, 0)}</span>, <span key="p" className="text-fg-2">{formatRecord(h.pairwise.wins, h.pairwise.losses, h.pairwise.draws)}</span>, <FormDots key="f" outcomes={h.lastFive} />] }))} /> : <EmptyState title="No opponents yet" />}
           </Panel>
+          {separate.map(({ catId, rows }) => (
+            <Panel key={catId} className="lg:col-span-12" title={`${snap.names.category(catId)} by opponent`} note="Separate from the general head-to-head" bodyClassName="px-4 pb-2 pt-1">
+              <DataTable dense columns={[{ label: "Opponent" }, { label: "Races", align: "right", sortable: true }, { label: "W–L", align: "right" }, { label: "Win %", align: "right", sortable: true }, { label: "Streak", align: "right", hideBelow: "sm" }, { label: "Last 5", align: "right", hideBelow: "md" }]}
+                rows={rows.map(({ o, h }) => {
+                  const n = h.combined.wins + h.combined.losses + h.combined.draws;
+                  return {
+                    key: o.id, href: `/head-to-head?a=${p.slug}&b=${o.slug}`, sort: [o.displayName, h.meetings, null, n ? h.combined.wins / n : null, null, null],
+                    cells: [<span key="n">{o.displayName}</span>, <span key="m">{h.meetings}</span>, <span key="r">{formatRecord(h.combined.wins, h.combined.losses, h.combined.draws)}</span>,
+                      <span key="p">{formatPct(n ? h.combined.wins / n : null, 0)}</span>,
+                      <span key="s" className="text-fg-2">{h.currentStreak ? `${h.currentStreak.type[0]!.toUpperCase()}${h.currentStreak.length}` : "—"}</span>, <FormDots key="f" outcomes={h.lastFive} />],
+                  };
+                })} />
+            </Panel>
+          ))}
           <Panel className="lg:col-span-5" title="Activity" note="Results per week, last 16 weeks">
             <Columns rows={weeklyCounts(mine.map((c) => c.playedAt))} />
             {dist.length > 0 && <><div className="label mb-2 mt-5">Placement distribution</div><Columns rows={dist} height={72} /></>}
