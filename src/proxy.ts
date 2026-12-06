@@ -28,9 +28,12 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  const { data } = await supabase.auth.getUser();
+  // getClaims verifies the session token locally (refreshing it when needed),
+  // instead of a network round trip to the auth server on every page.
+  const { data } = await supabase.auth.getClaims();
+  const signedIn = Boolean(data?.claims?.sub);
   const needsSignIn = path !== "/admin/login" && SIGNED_IN_PATHS.some((p) => path === p || path.startsWith(p + "/"));
-  if (!data.user && needsSignIn) {
+  if (!signedIn && needsSignIn) {
     const login = new URL(path.startsWith("/admin") ? "/admin/login" : "/login", request.url);
     if (path !== "/") login.searchParams.set("next", path + request.nextUrl.search);
     return NextResponse.redirect(login);

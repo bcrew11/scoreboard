@@ -52,7 +52,9 @@ export function DataTable({ columns, rows, initialSort, dense, caption, animateR
   const toggle = (i: number) =>
     setSort((s) => (s?.col === i ? { col: i, dir: s.dir === "desc" ? "asc" : "desc" } : { col: i, dir: "desc" }));
 
-  const Tr = animateRows ? motion.tr : "tr";
+  // Row-reorder animation measures every row on each render: keep it to short tables.
+  const animate = animateRows && rows.length <= 20;
+  const Tr = animate ? motion.tr : "tr";
   return (
     <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
       <table className="w-full border-collapse text-[13px]">
@@ -83,7 +85,7 @@ export function DataTable({ columns, rows, initialSort, dense, caption, animateR
             {sorted.map((r) => (
               <Tr
                 key={r.key}
-                {...(animateRows ? { layout: "position" as const, transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] } } : {})}
+                {...(animate ? { layout: "position" as const, transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] } } : {})}
                 className={cn("border-b border-line/70 last:border-0", r.href && "cursor-pointer hover:bg-hover", r.muted && "text-fg-3")}
               >
                 {r.cells.map((cell, i) => {

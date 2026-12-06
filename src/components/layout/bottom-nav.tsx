@@ -19,7 +19,7 @@ export function BottomNav({ isMember }: { isMember: boolean }) {
           <Plus size={24} />
         </button>
       )}
-      <nav aria-label="Main" className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 backdrop-blur md:hidden">
+      <nav aria-label="Main" className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg md:hidden">
         <div className="grid h-14 grid-cols-5">
           {MOBILE_NAV.map((n) => {
             const active = n.href === "/more"

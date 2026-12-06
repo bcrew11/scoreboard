@@ -88,11 +88,8 @@ export const loadData = cache(async (): Promise<LoadedData> => {
 
   const playerRows = players.data as PlayerRow[];
   const avatarUrls = new Map<string, string>();
-  const withAvatar = playerRows.filter((p) => p.avatar_path);
-  if (withAvatar.length) {
-    const { data: signed } = await supabase.storage.from("avatars").createSignedUrls(withAvatar.map((p) => p.avatar_path!), 3600);
-    signed?.forEach((s, i) => { if (s.signedUrl) avatarUrls.set(withAvatar[i]!.id, s.signedUrl); });
-  }
+  // Avatar paths are unique per upload, so public URLs are stable and the browser caches them.
+  for (const p of playerRows) if (p.avatar_path) avatarUrls.set(p.id, supabase.storage.from("avatars").getPublicUrl(p.avatar_path).data.publicUrl);
 
   const tRows = tournaments.data as TournamentRow[];
   const mRows = matches.data as MatchRow[];

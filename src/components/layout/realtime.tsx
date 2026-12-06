@@ -34,7 +34,12 @@ export function RealtimeRefresher() {
       });
     const offline = () => setStatus("offline");
     const online = () => { setStatus("reconnecting"); refresh(); };
-    const visible = () => { if (document.visibilityState === "visible") refresh(); };
+    // Coming back to the app refreshes only after a real absence, not every tab switch.
+    let hiddenAt = 0;
+    const visible = () => {
+      if (document.visibilityState === "hidden") hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > 60_000) refresh();
+    };
     window.addEventListener("offline", offline);
     window.addEventListener("online", online);
     document.addEventListener("visibilitychange", visible);
