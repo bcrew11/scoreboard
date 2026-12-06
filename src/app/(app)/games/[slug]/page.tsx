@@ -1,9 +1,11 @@
 import { requestNow } from "@/lib/time";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Filters } from "@/components/layout/filters";
 import { formatBadge, SoloLeaderboard, VersusLeaderboard } from "@/components/stats/category-boards";
 import { CategoryHeadToHead } from "@/components/stats/category-head-to-head";
 import { GameHeadToHead } from "@/components/stats/game-head-to-head";
+import { recordCategoryIds, recordsHeldBoard, RecordsHeldTable } from "@/components/stats/records-held";
 import { ResultList } from "@/components/stats/result-list";
 import { AddResultButton } from "@/components/entry/add-result-button";
 import { LinkTabs } from "@/components/ui/tabs";
@@ -49,6 +51,11 @@ export default async function GamePage({ params, searchParams }: { params: Promi
   const h2hView = catSlug === "h2h";
   const tabs = [{ label: "Overview", value: "overview", href: `/games/${slug}${qs({})}` }, { label: "Head-to-head", value: "h2h", href: `/games/${slug}${qs({ cat: "h2h" })}` }, ...tabCats.map((c) => ({ label: c.name, value: c.slug, href: `/games/${slug}${qs({ cat: c.slug })}` }))];
   const gameContests = snap.contests.filter((c) => c.gameId === game.id);
+  // Record-chasing games (Trackmania) lead with who holds the most records.
+  const recordsFocus = groups.length > 0;
+  const catIdSet = new Set(cats.map((c) => c.id));
+  const recordsBoard = recordsFocus ? recordsHeldBoard(snap, new Set([...recordCategoryIds(snap)].filter((id) => catIdSet.has(id)))) : [];
+  const playedLabel = slug === "trackmania" ? "Tracks driven" : "Categories played";
   const records = snap.records.records.filter((r) => r.gameId === game.id && (!cat || r.categoryId === cat.id || r.categoryId === null));
 
   return (
@@ -59,9 +66,14 @@ export default async function GamePage({ params, searchParams }: { params: Promi
       <div className="mb-4"><LinkTabs tabs={tabs} param="cat" /></div>
 
       {h2hView ? (
-        <GameHeadToHead d={d} snap={snap} cats={cats} gameSlug={slug} viewerPlayerId={viewer.playerId} label={game.slug === "trackmania" ? "Track" : game.name} />
+        <GameHeadToHead d={d} snap={snap} cats={cats} gameSlug={slug} viewerPlayerId={viewer.playerId} label={game.slug === "trackmania" ? "Track" : game.name} recordsFirst={recordsFocus} />
       ) : !cat ? (
         <div className="grid gap-4 lg:grid-cols-12">
+          {recordsFocus && (
+            <Panel className="lg:col-span-12" title="Most records" note="Current house records; a tied record counts for each holder" bodyClassName="px-4 pb-2 pt-1">
+              <RecordsHeldTable d={d} board={recordsBoard} viewerPlayerId={viewer.playerId} playedLabel={playedLabel} />
+            </Panel>
+          )}
           <div className="grid grid-cols-2 gap-4 rounded-lg border border-line bg-surface p-4 md:grid-cols-4 lg:col-span-12">
             <Stat label="Results" value={gameContests.length} size="lg" sub={pf.label} />
             <Stat label="Categories" value={cats.length} />
@@ -84,11 +96,11 @@ export default async function GamePage({ params, searchParams }: { params: Promi
                         {tracks.map((t) => {
                           const rec = snap.records.records.find((r) => r.key === `best:${t.id}`);
                           return (
-                            <a key={t.id} href={`/games/${slug}${qs({ cat: t.slug })}`} className="flex min-w-0 flex-col rounded-md border border-line bg-bg-2 px-2 py-1.5 hover:border-line-strong hover:bg-hover">
+                            <Link key={t.id} prefetch={false} href={`/games/${slug}${qs({ cat: t.slug })}`} className="flex min-w-0 flex-col rounded-md border border-line bg-bg-2 px-2 py-1.5 hover:border-line-strong hover:bg-hover">
                               <span className="num text-sm font-semibold">{t.name.split(" - ").pop()}</span>
                               <span className={`num truncate text-xs ${rec ? "text-accent" : "text-fg-3"}`}>{rec ? recordValue(rec, rec.current.value, d) : "—"}</span>
                               <span className="truncate text-[11px] text-fg-3">{rec ? rec.current.holders.map((h) => player(h.playerId)?.displayName).join(", ") : "No record"}</span>
-                            </a>
+                            </Link>
                           );
                         })}
                       </div>
@@ -108,7 +120,7 @@ export default async function GamePage({ params, searchParams }: { params: Promi
                   const lead = ratingLeaderboard(snap.careerRatings, `cat:${c.id}`)[0];
                   return (
                     <li key={c.id}>
-                      <a href={`/games/${slug}${qs({ cat: c.slug })}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-hover/60">
+                      <Link href={`/games/${slug}${qs({ cat: c.slug })}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-hover/60">
                         <div className="min-w-0">
                           <div className="text-sm">{c.name}{c.archived && <span className="ml-2 text-xs text-fg-3">Archived</span>}</div>
                           <div className="text-xs text-fg-3">{FORMAT_LABELS[r.rules.format]} · {cs.length} result{cs.length === 1 ? "" : "s"}{r.version > 1 ? ` · rules v${r.version}` : ""}</div>
@@ -117,7 +129,7 @@ export default async function GamePage({ params, searchParams }: { params: Promi
                           {rec ? <><span className="num text-sm text-accent">{recordValue(rec, rec.current.value, d)}</span><div>{rec.current.holders.map((h) => player(h.playerId)?.displayName).join(", ")}</div></>
                             : lead && !lead.provisional ? <>{player(lead.playerId)?.displayName} <span className="num">{Math.round(lead.rating)}</span></> : null}
                         </div>
-                      </a>
+                      </Link>
                     </li>
                   );
                 })}

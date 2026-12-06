@@ -64,9 +64,12 @@ function mapSettings(settings: Record<string, any> | null): AppSettings { // esl
 export const getAccess = cache(async (): Promise<Viewer | null> => {
   if (!isSupabaseConfigured()) return null;
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) {
-    const { data: settings } = await supabase.from("app_settings").select("*").maybeSingle();
+  // Settings are needed either way: start reading them while the session is checked.
+  const settingsQuery = supabase.from("app_settings").select("*").maybeSingle();
+  const { data: auth } = await supabase.auth.getClaims();
+  const userId = auth?.claims?.sub;
+  if (!userId) {
+    const { data: settings } = await settingsQuery;
     const s = mapSettings(settings);
     return {
       signedIn: false, userId: "", email: null, role: "guest", active: false, playerId: null, approvalStatus: null, requestedName: null,
@@ -74,9 +77,9 @@ export const getAccess = cache(async (): Promise<Viewer | null> => {
     };
   }
   const [{ data: profile }, { data: prefs }, { data: settings }] = await Promise.all([
-    supabase.from("profiles").select("role, is_active, player_id, email, approval_status, requested_name").eq("user_id", auth.user.id).maybeSingle(),
-    supabase.from("appearance_preferences").select("*").eq("user_id", auth.user.id).maybeSingle(),
-    supabase.from("app_settings").select("*").maybeSingle(),
+    supabase.from("profiles").select("role, is_active, player_id, email, approval_status, requested_name").eq("user_id", userId).maybeSingle(),
+    supabase.from("appearance_preferences").select("*").eq("user_id", userId).maybeSingle(),
+    settingsQuery,
   ]);
   const role = (profile?.role ?? "guest") as Role;
   const active = Boolean(profile?.is_active);
@@ -84,8 +87,8 @@ export const getAccess = cache(async (): Promise<Viewer | null> => {
   const isMember = active && (role === "player" || role === "admin");
   return {
     signedIn: true,
-    userId: auth.user.id,
-    email: auth.user.email ?? null,
+    userId,
+    email: (typeof auth?.claims?.email === "string" && auth.claims.email) || profile?.email || null,
     role,
     active,
     playerId: profile?.player_id ?? null,
